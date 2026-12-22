@@ -1,12 +1,628 @@
-<html>
-  <head>
-    <title>O nas - SKJ-tech</title>
-    <link rel="stylesheet" href="https://skj-tech.online/assets/SKJos26-styles.css">
-  </head>
-  <body>
-    <h1>O nas - Sklep Kuby i Jasia</h1>
-    <p class="wysrodkoj-h2">Jesteśmy małą grupą (nie sklepem, ta nazwa przeszła po SNJ, które było Sklepem Nadii i Jasia) która zajmuje się programowaniem. Nasze programy NIE zbierają o tobie danych!</p>
-    <p class="wysrodkoj-h2">Część 1: Projekty:</p>
-    <p class="pogrob">Naszym najstarszym (i najszybciej rozwijanym) projektem jest JanOSxp, a teraz jego następca, SKJos26!</p>
-  </body>
+<!DOCTYPE html>
+<html lang="pl">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f6f4ef">
+  <title>O nas — SKJ-tech</title>
+  <meta name="description"
+    content="SKJ — Sklep Kuby i Jasia. Mała grupa, która robi programy: szybko, w przeglądarce i bez zbierania Twoich danych. Poznaj zespół i to, w co wierzymy.">
+  <link rel="canonical" href="https://skj-tech.online/o-nas/">
+  <meta property="og:title" content="O nas — SKJ-tech">
+  <meta property="og:description"
+    content="Mała grupa, która robi programy: szybko, w przeglądarce i bez zbierania Twoich danych.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://skj-tech.online/o-nas/">
+  <style>
+    :root {
+      --color-primary: #000000;
+      --color-primary-contrast: #ffffff;
+      --color-bg: #f6f4ef;
+      --color-surface: #ffffff;
+      --color-text: #171714;
+      --color-muted: #68685f;
+      --color-accent: #d8f36a;
+      --color-soft: #eeeee7;
+      --color-border: #deded5;
+      --color-dark-surface: #1b1b18;
+      --font-heading: "Arial", "Helvetica Neue", sans-serif;
+      --font-body: "Arial", "Helvetica Neue", sans-serif;
+      --radius: 1.25rem;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background: var(--color-bg);
+      color: var(--color-text);
+      font-family: var(--font-body);
+      line-height: 1.6;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    .page-shell {
+      width: min(1120px, calc(100% - 40px));
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 24px 0;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .wordmark {
+      font-family: var(--font-heading);
+      font-size: 0.95rem;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      text-decoration: none;
+    }
+
+    .topbar nav {
+      display: flex;
+      gap: 22px;
+      align-items: center;
+    }
+
+    .topbar nav a {
+      color: var(--color-muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-decoration: none;
+      transition: color 160ms ease;
+    }
+
+    .topbar nav a:hover {
+      color: var(--color-text);
+    }
+
+    .top-note,
+    .eyebrow,
+    .section-label {
+      color: var(--color-muted);
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .hero {
+      position: relative;
+      display: grid;
+      min-height: 460px;
+      align-items: center;
+      overflow: hidden;
+      padding: 80px 0;
+    }
+
+    .hero::before,
+    .hero::after {
+      position: absolute;
+      z-index: -1;
+      border-radius: 50%;
+      content: "";
+    }
+
+    .hero::before {
+      top: 55px;
+      right: 5%;
+      width: 340px;
+      height: 340px;
+      border: 1px solid var(--color-border);
+    }
+
+    .hero::after {
+      top: 110px;
+      right: 10%;
+      width: 230px;
+      height: 230px;
+      background: var(--color-accent);
+    }
+
+    .eyebrow {
+      margin: 0 0 18px;
+    }
+
+    .hero h1 {
+      max-width: 820px;
+      margin: 0;
+      font-family: var(--font-heading);
+      font-size: clamp(2.8rem, 8vw, 6rem);
+      font-weight: 800;
+      letter-spacing: -0.09em;
+      line-height: 0.94;
+    }
+
+    .hero-copy {
+      max-width: 600px;
+      margin: 28px 0 0;
+      color: var(--color-muted);
+      font-size: clamp(1rem, 2vw, 1.2rem);
+    }
+
+    .hero-copy strong {
+      color: var(--color-text);
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 30px;
+    }
+
+    .button,
+    .button-link {
+      display: inline-flex;
+      min-height: 48px;
+      align-items: center;
+      justify-content: center;
+      padding: 0 20px;
+      border: 1px solid var(--color-primary);
+      border-radius: var(--radius);
+      background: var(--color-primary);
+      color: var(--color-primary-contrast);
+      font: 700 0.9rem var(--font-body);
+      text-decoration: none;
+      transition: transform 180ms ease, background 180ms ease, color 180ms ease;
+      cursor: pointer;
+    }
+
+    .button:hover,
+    .button-link:hover {
+      transform: translateY(-3px);
+    }
+
+    .button-secondary {
+      background: transparent;
+      color: var(--color-text);
+    }
+
+    .section {
+      padding: 74px 0;
+      border-top: 1px solid var(--color-border);
+    }
+
+    .section-heading {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 36px;
+    }
+
+    .section-label {
+      margin: 0 0 12px;
+    }
+
+    .section-heading h2 {
+      margin: 0;
+      font-family: var(--font-heading);
+      font-size: clamp(2rem, 5vw, 3.25rem);
+      font-weight: 800;
+      letter-spacing: -0.07em;
+      line-height: 1;
+    }
+
+    .section-intro {
+      max-width: 390px;
+      margin: 0;
+      color: var(--color-muted);
+      font-size: 0.95rem;
+    }
+
+    .prose {
+      max-width: 720px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .prose p {
+      margin: 0;
+      font-size: clamp(1.05rem, 2.2vw, 1.3rem);
+      line-height: 1.6;
+    }
+
+    .prose p.lead {
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .prose .muted {
+      color: var(--color-muted);
+    }
+
+    .highlight {
+      background: var(--color-accent);
+      padding: 0 6px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    /* Zespół */
+    .team-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .member-card {
+      display: flex;
+      flex-direction: column;
+      padding: 28px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      background: var(--color-surface);
+      transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    .member-card:hover {
+      transform: translateY(-5px);
+      border-color: var(--color-primary);
+      box-shadow: 0 16px 36px var(--color-border);
+    }
+
+    .member-avatar {
+      display: grid;
+      width: 64px;
+      height: 64px;
+      place-items: center;
+      margin-bottom: 20px;
+      border-radius: 50%;
+      background: var(--color-accent);
+      color: var(--color-primary);
+      font-family: var(--font-heading);
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+    }
+
+    .member-role {
+      color: var(--color-muted);
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .member-card h3 {
+      margin: 6px 0 12px;
+      font-family: var(--font-heading);
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: -0.06em;
+      line-height: 1.1;
+    }
+
+    .member-card p {
+      margin: 0;
+      color: var(--color-muted);
+      font-size: 0.95rem;
+      line-height: 1.55;
+    }
+
+    /* Wartości */
+    .values-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .value-card {
+      display: flex;
+      flex-direction: column;
+      min-height: 220px;
+      padding: 24px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      background: var(--color-surface);
+    }
+
+    .value-icon {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      margin-bottom: 20px;
+      border-radius: 12px;
+      background: var(--color-soft);
+      font-size: 1.3rem;
+    }
+
+    .value-card h3 {
+      margin: 0 0 10px;
+      font-family: var(--font-heading);
+      font-size: 1.3rem;
+      font-weight: 800;
+      letter-spacing: -0.05em;
+    }
+
+    .value-card p {
+      margin: 0;
+      color: var(--color-muted);
+      font-size: 0.92rem;
+      line-height: 1.55;
+    }
+
+    /* CTA projektów */
+    .cta-band {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 40px;
+      border-radius: var(--radius);
+      background: var(--color-dark-surface);
+      color: var(--color-primary-contrast);
+    }
+
+    .cta-band h2 {
+      margin: 0;
+      font-family: var(--font-heading);
+      font-size: clamp(1.6rem, 4vw, 2.4rem);
+      font-weight: 800;
+      letter-spacing: -0.06em;
+      line-height: 1.05;
+    }
+
+    .cta-band p {
+      margin: 10px 0 0;
+      max-width: 460px;
+      color: #c7c7bf;
+      font-size: 0.95rem;
+    }
+
+    .cta-band .button {
+      background: var(--color-accent);
+      border-color: var(--color-accent);
+      color: var(--color-primary);
+    }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 26px 0 34px;
+      border-top: 1px solid var(--color-border);
+      color: var(--color-muted);
+      font-size: 0.82rem;
+    }
+
+    .footer a {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .reveal {
+      animation: rise-in 700ms both;
+    }
+
+    .project-card:nth-child(2),
+    .member-card:nth-child(2) {
+      animation-delay: 90ms;
+    }
+
+    .value-card:nth-child(2) {
+      animation-delay: 90ms;
+    }
+
+    .value-card:nth-child(3) {
+      animation-delay: 180ms;
+    }
+
+    @keyframes rise-in {
+      from {
+        transform: translateY(18px);
+        opacity: 0;
+      }
+
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .topbar nav {
+        gap: 14px;
+      }
+
+      .hero {
+        min-height: 420px;
+        padding: 64px 0;
+      }
+
+      .hero::before {
+        top: 30px;
+        right: -130px;
+        width: 260px;
+        height: 260px;
+      }
+
+      .hero::after {
+        top: 74px;
+        right: -86px;
+        width: 170px;
+        height: 170px;
+      }
+
+      .team-grid,
+      .values-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .section-heading {
+        display: block;
+      }
+
+      .section-intro {
+        margin-top: 16px;
+      }
+
+      .cta-band {
+        padding: 30px;
+      }
+
+      .footer {
+        flex-direction: column;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="page-shell topbar">
+    <a class="wordmark" href="/">skj-tech.online</a>
+    <nav aria-label="Nawigacja">
+      <a href="/">Strona główna</a>
+      <a href="/#projekty">Projekty</a>
+      <a href="/o-nas/" aria-current="page">O nas</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="page-shell hero reveal" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">O nas</p>
+        <h1 id="page-title">Sklep Kuby i Jasia</h1>
+        <p class="hero-copy">Jesteśmy małą grupą, która po prostu lubi robić programy. <strong>Nie jesteśmy
+            sklepem</strong> — ta nazwa została nam po SNJ, czyli Sklepie Nadii i Jasia. A nasze programy
+          <strong>nie zbierają o Tobie danych.</strong></p>
+        <div class="hero-actions">
+          <a class="button" href="/#projekty">Zobacz projekty</a>
+          <a class="button button-secondary" href="https://youtube.com/@skj-tech">Nasz kanał YouTube</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="page-shell section" id="kim-jestesmy" aria-labelledby="about-title">
+      <div class="section-heading">
+        <div>
+          <p class="section-label">Kim jesteśmy</p>
+          <h2 id="about-title">Dwie osoby, dużo pomysłów</h2>
+        </div>
+        <p class="section-intro">Bez korporacji, bez działów marketingu. Tylko my i rzeczy, które chcemy zbudować.</p>
+      </div>
+
+      <div class="prose reveal">
+        <p class="lead">SKJ to skrót od „Sklep Kuby i Jasia”. Nazwa jest żartobliwa i ma swoją historię: wcześniej
+          nazywaliśmy się SNJ — „Sklep Nadii i Jasia”. Sklepu nigdy nie było, ale nazwa została i tak nam
+          spodobała, że trzyma się do dziś.</p>
+        <p class="muted">Zajmujemy się programowaniem w wolnym czasie — głównie narzędziami, które same w sobie są
+          ciekawe albo rozwiązują jakiś nasz własny problem. Większość z nich działa po prostu w przeglądarce,
+          jest darmowa i nie wymaga zakładania konta.</p>
+        <p>Najważniejsze: <span class="highlight">nie zbieramy o Tobie danych.</span> Bez śledzenia, bez cookies
+          reklamowych, bez wysyłania czegokolwiek „w tle”. To, co robisz w naszych aplikacjach, zostaje u Ciebie.</p>
+      </div>
+    </section>
+
+    <section class="page-shell section" id="zespol" aria-labelledby="team-title">
+      <div class="section-heading">
+        <div>
+          <p class="section-label">Zespół</p>
+          <h2 id="team-title">Kto za tym stoi</h2>
+        </div>
+        <p class="section-intro">Dwóch twórców, każdy ze swoją działką — ale wszystko spina jedno logo: SKJ.</p>
+      </div>
+
+      <div class="team-grid">
+        <article class="member-card reveal">
+          <div class="member-avatar" aria-hidden="true">J</div>
+          <span class="member-role">Założyciel</span>
+          <h3>Jaś</h3>
+          <p>Od niego wyszedł cały pomysł na SKJ. Tworzy aplikacje i gry, a także systemy JanOSxp oraz jego następcę
+            SKJos26 — nasz najstarszy i najszybciej rozwijany projekt.</p>
+        </article>
+
+        <article class="member-card reveal">
+          <div class="member-avatar" aria-hidden="true">K</div>
+          <span class="member-role">Współzałożyciel</span>
+          <h3>Kuba</h3>
+          <p>Odpowiada za narzędzia i eksperymenty webowe — m.in. SKJ Beam, SKJ Arcade, SKJ Flow, wyszukiwarkę,
+            Media Player czy PengScript. Lubi, gdy coś działa od razu w przeglądarce.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="page-shell section" id="wartosci" aria-labelledby="values-title">
+      <div class="section-heading">
+        <div>
+          <p class="section-label">W co wierzymy</p>
+          <h2 id="values-title">Nasze zasady</h2>
+        </div>
+        <p class="section-intro">Kilka prostych rzeczy, których trzymamy się przy każdym projekcie.</p>
+      </div>
+
+      <div class="values-grid">
+        <article class="value-card reveal">
+          <div class="value-icon" aria-hidden="true">🔒</div>
+          <h3>Prywatność</h3>
+          <p>Zero zbierania danych, zero śledzenia, zero reklamowych cookies. Twoje rzeczy zostają na Twoim
+            urządzeniu.</p>
+        </article>
+
+        <article class="value-card reveal">
+          <div class="value-icon" aria-hidden="true">⚡</div>
+          <h3>Od razu w przeglądarce</h3>
+          <p>Większość naszych narzędzi jest darmowa i działa bez instalacji ani zakładania konta. Wchodzisz i
+            używasz.</p>
+        </article>
+
+        <article class="value-card reveal">
+          <div class="value-icon" aria-hidden="true">🧪</div>
+          <h3>Robimy i testujemy</h3>
+          <p>Budujemy dużo małych rzeczy, część jest w wersji beta. Jeśli pomysł jest ciekawy — po prostu go
+            próbujemy.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="page-shell section" id="projekty" aria-labelledby="projects-title">
+      <div class="cta-band reveal">
+        <div>
+          <h2 id="projects-title">Zobacz, co zbudowaliśmy</h2>
+          <p>Od systemu SKJos26, przez wyszukiwarkę i Media Player, po PengScript i gry. Wszystko w jednym
+            miejscu.</p>
+        </div>
+        <a class="button" href="/#projekty">Przeglądaj projekty</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="page-shell footer" id="kontakt">
+    <span>© skj-tech.online</span>
+    <span>Kontakt: <a href="/cdn-cgi/l/email-protection#e98c84888085a99a8283c49d8c8a81c786878580878c"><span class="__cf_email__" data-cfemail="6d08000c04012d1e06074019080e0543020301040308">[email&#160;protected]</span></a></span>
+    <span>Zrobione z pomysłami Kuby i Jasia</span>
+  </footer>
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script></body>
+
 </html>
