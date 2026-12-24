@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0a">
+  <title>Qwen · WASM Chat</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0a0a; color: #e8e8e8; font: 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    button, textarea { font: inherit; }
+    button { color: inherit; cursor: pointer; }
+    .screen { height: 100%; }
+    #menu-screen { display: flex; flex-direction: column; overflow-y: auto; padding: max(24px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); }
+    #menu-screen[hidden], #chat-screen[hidden] { display: none; }
+    .menu-title { margin: 8px 0 4px; text-align: center; font-size: 28px; font-weight: 800; background: linear-gradient(135deg,#6ea8fe,#c084fc); color: transparent; background-clip: text; -webkit-background-clip: text; }
+    .menu-sub { margin: 0 0 22px; text-align: center; color: #888; font-size: 14px; }
+    #model-list { width: 100%; max-width: 700px; margin: 0 auto; }
+    .model-card { width: 100%; margin-bottom: 10px; padding: 15px; text-align: left; background: #161616; border: 1px solid #292929; border-radius: 14px; }
+    .model-card:hover { background: #1c1c1c; border-color: #454545; }
+    .model-top { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 5px; }
+    .model-name { font-weight: 650; }
+    .model-size { color: #999; font-size: 12px; white-space: nowrap; }
+    .model-desc { color: #999; font-size: 13px; line-height: 1.4; }
+    .model-quant { display: inline-block; margin-top: 8px; padding: 3px 8px; border: 1px solid #37345e; border-radius: 6px; background: #211e35; color: #c9c2ff; font-size: 11px; }
+    .menu-footer { max-width: 700px; margin: auto auto 0; padding-top: 14px; text-align: center; color: #666; font-size: 12px; line-height: 1.5; }
+    #loading-screen { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
+    #loading-screen.active { display: flex; }
+    #loading-title { margin: 0; font-size: 22px; }
+    .sub { color: #999; font-size: 14px; }
+    #progress-container { width: min(100%, 380px); height: 8px; overflow: hidden; border-radius: 99px; background: #222; }
+    #progress-bar { width: 0; height: 100%; background: linear-gradient(90deg,#6ea8fe,#c084fc); transition: width .2s; }
+    #progress-text { min-height: 20px; color: #aaa; font-size: 13px; }
+    #error-box { max-width: 520px; color: #ff8585; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+    .plain-btn { padding: 10px 16px; border: 1px solid #383838; border-radius: 9px; background: #191919; color: #ccc; }
+    .plain-btn:hover { background: #252525; }
+    #chat-screen { display: flex; flex-direction: column; }
+    header { display: flex; align-items: center; gap: 10px; flex-shrink: 0; padding: max(12px, env(safe-area-inset-top)) 14px 12px; background: #101010; border-bottom: 1px solid #252525; }
+    header h1 { flex: 1; margin: 0; font-size: 14px; line-height: 1.3; }
+    #header-model { display: block; margin-top: 2px; color: #888; font-size: 11px; font-weight: 400; }
+    #status-dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+    #status-dot.busy { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
+    #messages { display: flex; flex: 1; flex-direction: column; gap: 12px; overflow-y: auto; padding: 16px; -webkit-overflow-scrolling: touch; }
+    .msg { max-width: min(85%, 760px); padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; }
+    .msg.user { align-self: flex-end; border-bottom-right-radius: 4px; background: linear-gradient(135deg,#3b82f6,#8b5cf6); color: white; }
+    .msg.assistant { align-self: flex-start; border-bottom-left-radius: 4px; background: #1f1f1f; }
+    #input-bar { display: flex; align-items: flex-end; gap: 8px; flex-shrink: 0; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); border-top: 1px solid #252525; background: #101010; }
+    #prompt { flex: 1; min-height: 44px; max-height: 120px; resize: none; outline: none; border: 0; border-radius: 20px; padding: 11px 14px; background: #1b1b1b; color: #eee; font-size: 16px; line-height: 1.4; }
+    #send-btn { display: grid; width: 44px; height: 44px; flex: 0 0 auto; place-items: center; border: 0; border-radius: 50%; background: linear-gradient(135deg,#6ea8fe,#c084fc); color: #111; font-weight: 700; }
+    #send-btn:disabled { opacity: .45; cursor: default; }
+    #send-btn.stop-mode { background: #ef4444; color: white; }
+    #quant-screen { position: fixed; z-index: 5; inset: 0; display: none; align-items: center; justify-content: center; padding: 20px; background: #000c; }
+    #quant-screen.active { display: flex; }
+    .quant-dialog { width: min(100%, 440px); max-height: 85vh; overflow-y: auto; padding: 20px; border: 1px solid #383838; border-radius: 16px; background: #171717; box-shadow: 0 18px 60px #0008; }
+    .quant-dialog h2 { margin: 0 0 6px; font-size: 19px; }
+    #quant-model-name { margin: 0 0 15px; color: #999; font-size: 13px; line-height: 1.5; }
+    .quant-tip { margin: 0 0 12px; padding: 10px 12px; border: 1px solid #37345e; border-radius: 9px; background: #211e35; color: #c9c2ff; font-size: 12px; line-height: 1.5; }
+    #quant-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+    .quant-option { padding: 12px; text-align: left; border: 1px solid #393939; border-radius: 10px; background: #222; }
+    .quant-option:hover:not(:disabled) { background: #2b2b2b; }
+    .quant-option:disabled { opacity: .5; cursor: wait; }
+    .quant-option strong, .quant-option span { display: block; }
+    .quant-option strong { font-size: 14px; }
+    .quant-option span { margin-top: 4px; color: #999; font-size: 11px; }
+    #quant-cancel { width: 100%; margin-top: 12px; }
+    #thinking-screen, #trash-screen { position: fixed; z-index: 6; inset: 0; display: none; align-items: center; justify-content: center; padding: 20px; background: #000c; }
+    #thinking-screen.active, #trash-screen.active { display: flex; }
+    .extra-dialog { width: min(100%, 440px); max-height: 85vh; overflow-y: auto; padding: 20px; border: 1px solid #383838; border-radius: 16px; background: #171717; box-shadow: 0 18px 60px #0008; }
+    .extra-dialog h2 { margin: 0 0 8px; font-size: 19px; }
+    .extra-dialog p { color: #999; font-size: 13px; line-height: 1.5; }
+    .extra-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .extra-options button, .cache-row button { padding: 11px; border: 1px solid #393939; border-radius: 9px; background: #222; }
+    #thinking-cancel, #trash-close { width: 100%; margin-top: 12px; }
+    #cache-list { display: grid; gap: 8px; }
+    .cache-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border: 1px solid #333; border-radius: 9px; color: #ddd; font-size: 12px; overflow-wrap: anywhere; }
+    .cache-row button { flex: 0 0 auto; color: #ff9b9b; }
+    @media (min-width: 760px) { #menu-screen { align-items: center; } #model-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; } .model-card { height: 100%; margin: 0; } }
+  </style>
+</head>
+<body>
+  <main id="menu-screen" class="screen">
+    <h1 class="menu-title">Qwen · WASM</h1>
+    <p class="menu-sub">Wybierz model i dostępną kwantyzację przed pobraniem.</p>
+    <div id="model-list"></div>
+    <button id="trash-open" class="plain-btn" type="button" style="display:block;max-width:700px;width:100%;margin:4px auto 0">Kosz · zapisane modele</button>
+    <p class="menu-footer">Model działa lokalnie w przeglądarce. Pierwsze uruchomienie wymaga pobrania pliku GGUF i połączenia z internetem; późniejsze użycie może zależeć od pamięci podręcznej przeglądarki.</p>
+  </main>
+
+  <section id="loading-screen" class="screen" aria-live="polite">
+    <h1 id="loading-title">Uruchamianie modelu</h1>
+    <div class="sub">Pobieranie i inicjalizacja w przeglądarce</div>
+    <div id="progress-container"><div id="progress-bar"></div></div>
+    <div id="progress-text">Przygotowywanie…</div>
+    <div id="error-box" role="alert"></div>
+    <button id="back-btn" class="plain-btn">← Wróć do wyboru modeli</button>
+  </section>
+
+  <section id="chat-screen" class="screen" hidden>
+    <header>
+      <h1><span>Qwen · WASM Chat</span><span id="header-model"></span></h1>
+      <span id="status-dot" aria-label="Gotowy"></span>
+      <button id="change-model-btn" class="plain-btn">Menu</button>
+    </header>
+    <div id="messages" aria-live="polite"></div>
+    <div id="input-bar">
+      <textarea id="prompt" rows="1" placeholder="Napisz wiadomość…" aria-label="Wiadomość"></textarea>
+      <button id="send-btn" disabled aria-label="Wyślij"><span id="send-icon">➤</span><span id="stop-icon" hidden>■</span></button>
+    </div>
+  </section>
+
+  <div id="quant-screen" aria-hidden="true">
+    <section class="quant-dialog" role="dialog" aria-modal="true" aria-labelledby="quant-title">
+      <h2 id="quant-title">Wybierz kwantyzację</h2>
+      <p id="quant-model-name"></p>
+      <p class="quant-tip">Celuj w najmniejsze Q, jeśli masz słabe urządzenie. Na bardzo słabym sprzęcie sprawdź najmniejsze IQ (jeśli jest dostępne), a na mocniejszym wybierz Q4 lub wyżej.</p>
+      <div id="quant-options"></div>
+      <button id="quant-cancel" class="plain-btn">Anuluj</button>
+    </section>
+  </div>
+  <div id="thinking-screen" aria-hidden="true">
+    <section class="extra-dialog" role="dialog" aria-modal="true" aria-labelledby="thinking-title">
+      <h2 id="thinking-title">Używać thinking?</h2>
+      <p>Wybierz, czy model ma korzystać z trybu rozumowania podczas odpowiedzi.</p>
+      <div class="extra-options"><button id="thinking-yes" type="button">Tak, włącz</button><button id="thinking-no" type="button">Nie, wyłącz</button></div>
+      <button id="thinking-cancel" class="plain-btn" type="button">Wróć</button>
+    </section>
+  </div>
+  <div id="trash-screen" aria-hidden="true">
+    <section class="extra-dialog" role="dialog" aria-modal="true" aria-labelledby="trash-title">
+      <h2 id="trash-title">Kosz · zapisane modele</h2>
+      <p>Usuń pobrane modele, aby zwolnić miejsce w pamięci przeglądarki.</p>
+      <div id="cache-list"></div>
+      <button id="trash-close" class="plain-btn" type="button">Zamknij</button>
+    </section>
+  </div>
+
+  <script type="module">
+    const CDN = 'https://cdn.jsdelivr.net/npm/@wllama/wllama@3.5.1/esm/';
+    const WASM_ASSETS = { default: `${CDN}wasm/wllama.wasm` };
+    const MODELS = [
+      { id: 'qwen25-05b', name: 'Qwen2.5 · 0.5B', params: 0.5, repo: 'bartowski/Qwen2.5-0.5B-Instruct-GGUF', file: 'Qwen2.5-0.5B-Instruct-Q8_0.gguf', size: '~506 MB', desc: 'Mały i szybki model do prostych zadań.' },
+      { id: 'qwen3-06b', name: 'Qwen3 · 0.6B', params: 0.6, repo: 'unsloth/Qwen3-0.6B-GGUF', file: 'Qwen3-0.6B-Q8_0.gguf', size: '~609 MB', desc: 'Nowsza generacja; kompaktowy model.' },
+      { id: 'qwen35-08b', name: 'Qwen3.5 · 0.8B', params: 0.8, repo: 'unsloth/Qwen3.5-0.8B-GGUF', file: 'Qwen3.5-0.8B-Q8_0.gguf', size: '~774 MB', desc: 'Nowsza generacja Qwen w małym rozmiarze.' },
+      { id: 'llama32-1b', name: 'Llama 3.2 · 1B', params: 1, repo: 'unsloth/Llama-3.2-1B-Instruct-GGUF', file: 'Llama-3.2-1B-Instruct-Q3_K_S.gguf', size: '~611 MB', desc: 'Model Meta do rozmów i wielu języków.' },
+      { id: 'qwen3-17b', name: 'Qwen3 · 1.7B', params: 1.7, repo: 'unsloth/Qwen3-1.7B-GGUF', file: 'Qwen3-1.7B-Q3_K_S.gguf', size: '~827 MB', desc: 'Większy Qwen3, lepszy do złożonych zadań.' },
+      { id: 'llama32-3b', name: 'Llama 3.2 · 3B', params: 3, repo: 'unsloth/Llama-3.2-3B-Instruct-GGUF', file: 'Llama-3.2-3B-Instruct-UD-IQ2_XXS.gguf', size: '~998 MB', desc: 'Większa Llama; plik używa mocnej kwantyzacji.' },
+      { id: 'gemma4-e2b', name: 'Gemma 4 · E2B', params: 2, repo: 'unsloth/gemma-4-E2B-it-GGUF', file: 'gemma-4-E2B-it-UD-IQ2_M.gguf', size: '~2.18 GB', desc: 'Duży model; może działać wolno i wymaga dużo pamięci.' },
+      { id: 'gemma4-e4b', name: 'Gemma 4 · E4B', params: 4, repo: 'unsloth/gemma-4-E4B-it-GGUF', file: 'gemma-4-E4B-it-UD-IQ2_M.gguf', size: '~3.5 GB', desc: 'Większy model Gemma 4; wymaga więcej pamięci.' },
+      { id: 'qwen25-15b', name: 'Qwen2.5 · 1.5B', params: 1.5, repo: 'bartowski/Qwen2.5-1.5B-Instruct-GGUF', file: 'Qwen2.5-1.5B-Instruct-Q4_K_M.gguf', size: '~986 MB', desc: 'Większy model Qwen2.5 do bardziej wymagających zadań.' },
+    ];
+    const QUANT_LABELS = {
+      Q2_K: 'najmniejszy plik, niższa jakość', Q3_K_S: 'mały plik, oszczędna pamięć',
+      Q3_K_M: 'oszczędna pamięć', Q3_K_L: 'oszczędna pamięć', Q4_0: 'dobry balans',
+      Q4_K_S: 'dobry balans', Q4_K_M: 'dobry balans jakości i rozmiaru',
+      Q5_K_S: 'wyższa jakość', Q5_K_M: 'wyższa jakość, większy plik',
+      Q6_K: 'bardzo dobra jakość', Q8_0: 'najwyższa jakość, największy plik',
+      IQ2_XXS: 'bardzo mały plik, mocna kwantyzacja', IQ2_M: 'mały plik, mocna kwantyzacja',
+    };
+    const menu = document.getElementById('menu-screen');
+    const loading = document.getElementById('loading-screen');
+    const chat = document.getElementById('chat-screen');
+    const quantScreen = document.getElementById('quant-screen');
+    const quantOptions = document.getElementById('quant-options');
+    const quantModelName = document.getElementById('quant-model-name');
+    const progressBar = document.getElementById('progress-bar');
+    const progressText = document.getElementById('progress-text');
+    const errorBox = document.getElementById('error-box');
+    const messages = document.getElementById('messages');
+    const promptInput = document.getElementById('prompt');
+    const sendButton = document.getElementById('send-btn');
+    const statusDot = document.getElementById('status-dot');
+
+    let wllama = null;
+    let selectedModel = null;
+    let chatHistory = [];
+    let busy = false;
+    let stopRequested = false;
+    let thinkingEnabled = false;
+    let pendingSelection = null;
+    let downloadController = null;
+    let pendingCacheKey = null;
+    const DB_NAME = 'qwen-wasm-chat';
+    const DB_STORE = 'models';
+
+    function openModelDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, 1);
+        request.onupgradeneeded = () => request.result.createObjectStore(DB_STORE, { keyPath: 'key' });
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    async function cacheOperation(mode, action) {
+      const db = await openModelDB();
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction(DB_STORE, mode);
+        const store = transaction.objectStore(DB_STORE);
+        const request = action(store);
+        transaction.oncomplete = () => { db.close(); resolve(request?.result); };
+        transaction.onerror = () => { db.close(); reject(transaction.error); };
+        transaction.onabort = () => { db.close(); reject(transaction.error); };
+      });
+    }
+
+    function showScreen(name) {
+      menu.hidden = name !== 'menu';
+      loading.classList.toggle('active', name === 'loading');
+      chat.hidden = name !== 'chat';
+    }
+
+    function quantFromFilename(filename) {
+      const match = filename.match(/(?:UD-)?(IQ\d+_[A-Z0-9]+|Q[2-8](?:_[A-Z0-9]+)+)\.gguf$/i);
+      return match ? match[1].toUpperCase() : null;
+    }
+
+    function renderModels() {
+      const root = document.getElementById('model-list');
+      MODELS.forEach((model) => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'model-card';
+        card.innerHTML = `<div class="model-top"><span class="model-name"></span><span class="model-size"></span></div><div class="model-desc"></div><span class="model-quant"></span>`;
+        card.querySelector('.model-name').textContent = model.name;
+        card.querySelector('.model-size').textContent = model.size;
+        card.querySelector('.model-desc').textContent = model.desc;
+        card.querySelector('.model-quant').textContent = `Domyślnie: ${quantFromFilename(model.file) || 'GGUF'}`;
+        card.addEventListener('click', () => openQuantPicker(model));
+        root.appendChild(card);
+      });
+    }
+
+    async function getModelFiles(model) {
+      const response = await fetch(`https://huggingface.co/api/models/${model.repo}?config=false`);
+      if (!response.ok) throw new Error(`Nie udało się sprawdzić plików modelu (HTTP ${response.status}).`);
+      const data = await response.json();
+      return (data.siblings || [])
+        .filter((item) => item.rfilename && item.rfilename.toLowerCase().endsWith('.gguf'))
+        .map((item) => ({ file: item.rfilename, size: Number(item.size || item.lfs?.size) || null }));
+    }
+
+    function quantMemoryEstimate(model, quant, fileSize) {
+      const bitsPerParameter = quant.startsWith('IQ2') || quant === 'Q2_K' ? 0.32
+        : quant.startsWith('Q3') ? 0.42
+        : quant.startsWith('Q4') ? 0.57
+        : quant.startsWith('Q5') ? 0.70
+        : quant.startsWith('Q6') ? 0.84
+        : quant === 'Q8_0' ? 1.05 : 0.65;
+      const diskBytes = fileSize || Math.round((model.params * bitsPerParameter + 0.04) * 1073741824);
+      const ramBytes = Math.round(diskBytes * 1.25 + 128 * 1048576);
+      return { diskBytes, ramBytes };
+    }
+
+    function formatMemory(bytes) {
+      if (bytes >= 1073741824) return `~${(bytes / 1073741824).toFixed(2)} GB`;
+      if (bytes >= 1048576) return `~${Math.round(bytes / 1048576)} MB`;
+      return `~${Math.round(bytes / 1024)} KB`;
+    }
+
+    async function openQuantPicker(model) {
+      selectedModel = model;
+      quantOptions.replaceChildren();
+      quantModelName.textContent = `${model.name} — sprawdzam dostępne pliki kwantyzacji…`;
+      quantScreen.classList.add('active');
+      quantScreen.setAttribute('aria-hidden', 'false');
+      try {
+        const files = await getModelFiles(model);
+        const available = files.map(({ file, size }) => ({ file, size, quant: quantFromFilename(file) })).filter((item) => item.quant);
+        if (!available.length) throw new Error('W repozytorium nie znaleziono plików GGUF z rozpoznawalną kwantyzacją.');
+        const order = ['Q2_K','Q3_K_S','Q3_K_M','Q3_K_L','Q4_0','Q4_K_S','Q4_K_M','Q5_K_S','Q5_K_M','Q6_K','Q8_0','IQ2_XXS','IQ2_M'];
+        available.sort((a, b) => (order.indexOf(a.quant) < 0 ? 99 : order.indexOf(a.quant)) - (order.indexOf(b.quant) < 0 ? 99 : order.indexOf(b.quant)));
+        quantModelName.textContent = `${model.name} — wybierz plik dostępny w repozytorium. Pliki o wyższym Q zwykle są większe i wymagają więcej pamięci.`;
+        available.forEach(({ file, size, quant }) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'quant-option';
+          const label = document.createElement('strong');
+          label.textContent = quant;
+          const detail = document.createElement('span');
+          const memory = quantMemoryEstimate(model, quant, size);
+          detail.textContent = `${QUANT_LABELS[quant] || 'wariant dostępny dla tego modelu'} · Dysk: ${formatMemory(memory.diskBytes)} · RAM: ${formatMemory(memory.ramBytes)}`;
+          button.append(label, detail);
+          button.addEventListener('click', () => {
+            closeQuantPicker();
+            pendingSelection = { model, file, quant };
+            document.getElementById('thinking-screen').classList.add('active');
+            document.getElementById('thinking-screen').setAttribute('aria-hidden', 'false');
+          });
+          quantOptions.appendChild(button);
+        });
+      } catch (error) {
+        quantModelName.textContent = `${error.message} Sprawdź połączenie i spróbuj ponownie.`;
+        const retry = document.createElement('button');
+        retry.type = 'button'; retry.className = 'quant-option';
+        retry.innerHTML = '<strong>Ponów sprawdzanie</strong><span>Pobranie listy plików z Hugging Face</span>';
+        retry.addEventListener('click', () => openQuantPicker(model));
+        quantOptions.appendChild(retry);
+      }
+    }
+
+    function closeQuantPicker() {
+      quantScreen.classList.remove('active');
+      quantScreen.setAttribute('aria-hidden', 'true');
+    }
+
+    function setProgress(percent, text) {
+      if (Number.isFinite(percent)) progressBar.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+      if (text) progressText.textContent = text;
+    }
+
+    function formatDownloadSize(bytes) {
+      if (!Number.isFinite(bytes) || bytes < 0) return '—';
+      const KB = 1024;
+      const MB = KB * 1024;
+      const GB = MB * 1024;
+      if (bytes >= GB) {
+        const wholeGB = Math.floor(bytes / GB);
+        const remainingMB = Math.floor((bytes % GB) / MB);
+        return `${wholeGB} GB ${remainingMB} MB`;
+      }
+      const wholeMB = Math.floor(bytes / MB);
+      const remainingKB = Math.floor((bytes % MB) / KB);
+      return `${wholeMB} MB ${remainingKB} KB`;
+    }
+
+    async function downloadModel(model, filename, quant, key) {
+      downloadController = new AbortController();
+      const signal = downloadController.signal;
+      await cacheOperation('readwrite', (store) => store.put({ key, name: model.name, filename, quant, status: 'downloading', updatedAt: Date.now() }));
+      try {
+        const url = `https://huggingface.co/${model.repo}/resolve/main/${encodeURIComponent(filename)}?download=true`;
+        const response = await fetch(url, { signal });
+        if (!response.ok) throw new Error(`Pobieranie nie powiodło się (HTTP ${response.status}).`);
+        const total = Number(response.headers.get('content-length')) || 0;
+        let loaded = 0;
+        const chunks = [];
+        if (response.body?.getReader) {
+          const reader = response.body.getReader();
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            loaded += value.byteLength;
+            const percent = total ? loaded / total * 100 : NaN;
+            const downloaded = formatDownloadSize(loaded);
+            const totalSize = total ? formatDownloadSize(total) : 'nieznany rozmiar';
+            const progress = total ? `${Math.round(percent)}% · ` : '';
+            setProgress(percent, `Pobieranie modelu… ${progress}${downloaded} na ${totalSize}`);
+          }
+        } else {
+          const buffer = await response.arrayBuffer();
+          chunks.push(new Uint8Array(buffer));
+          loaded = buffer.byteLength;
+          const percent = total ? loaded / total * 100 : NaN;
+          const progress = total ? `${Math.round(percent)}% · ` : '';
+          setProgress(percent, `Pobieranie modelu… ${progress}${formatDownloadSize(loaded)} na ${total ? formatDownloadSize(total) : 'nieznany rozmiar'}`);
+        }
+        if (signal.aborted) throw new DOMException('Pobieranie anulowane.', 'AbortError');
+        const blob = new Blob(chunks, { type: 'application/octet-stream' });
+        await cacheOperation('readwrite', (store) => store.put({ key, name: model.name, filename, quant, status: 'complete', blob, size: loaded, updatedAt: Date.now() }));
+        return blob;
+      } catch (error) {
+        await cacheOperation('readwrite', (store) => store.delete(key)).catch(() => {});
+        throw error;
+      } finally {
+        downloadController = null;
+      }
+    }
+
+    async function startModel(model, filename, quant) {
+      selectedModel = model;
+      showScreen('loading');
+      document.getElementById('loading-title').textContent = `Ładowanie: ${model.name} · ${quant}`;
+      document.getElementById('back-btn').textContent = 'Anuluj pobieranie i wróć';
+      errorBox.textContent = '';
+      setProgress(0, 'Sprawdzanie pamięci modeli…');
+      const key = `${model.repo}/${filename}`;
+      pendingCacheKey = key;
+      try {
+        let record = await cacheOperation('readonly', (store) => store.get(key));
+        let blob = record?.status === 'complete' ? record.blob : null;
+        if (!blob) blob = await downloadModel(model, filename, quant, key);
+        if (pendingCacheKey !== key) return;
+        setProgress(NaN, 'Inicjalizowanie silnika WASM…');
+        const { Wllama } = await import(`${CDN}index.js`);
+        wllama = new Wllama(WASM_ASSETS);
+        const modelBytes = new Uint8Array(await blob.arrayBuffer());
+        if (typeof wllama.loadModel !== 'function') throw new Error('Ta wersja silnika Wllama nie udostępnia funkcji loadModel.');
+        await wllama.loadModel([modelBytes], { n_ctx: 1024 });
+        pendingCacheKey = null;
+        setProgress(100, 'Model gotowy.');
+        document.getElementById('header-model').textContent = `${model.name} · ${quant}`;
+        messages.replaceChildren();
+        chatHistory = [];
+        addMessage('assistant', `Cześć! Model ${model.name} (${quant}) działa lokalnie w przeglądarce. O czym porozmawiamy?`);
+        showScreen('chat');
+        promptInput.focus();
+      } catch (error) {
+        wllama = null;
+        if (error?.name === 'AbortError' || pendingCacheKey !== key) return;
+        errorBox.textContent = `Nie udało się uruchomić modelu: ${error?.message || error}. Sprawdź połączenie, dostępne miejsce w pamięci i obsługę WASM w przeglądarce.`;
+        setProgress(0, 'Wystąpił błąd podczas uruchamiania.');
+      }
+    }
+
+    function addMessage(role, text) {
+      const element = document.createElement('div');
+      element.className = `msg ${role}`;
+      element.textContent = text;
+      messages.appendChild(element);
+      messages.scrollTop = messages.scrollHeight;
+      return element;
+    }
+
+    function extractText(result) {
+      if (typeof result === 'string') return result;
+      if (result && typeof result.text === 'string') return result.text;
+      if (result?.choices?.[0]?.message?.content) return result.choices[0].message.content;
+      if (result?.choices?.[0]?.text) return result.choices[0].text;
+      return '';
+    }
+
+    async function generateReply() {
+      const text = promptInput.value.trim();
+      if (!text || busy || !wllama) return;
+      promptInput.value = '';
+      promptInput.style.height = '44px';
+      addMessage('user', text);
+      chatHistory.push({ role: 'user', content: text });
+      const answerElement = addMessage('assistant', '');
+      busy = true;
+      stopRequested = false;
+      statusDot.classList.add('busy');
+      sendButton.classList.add('stop-mode');
+      sendButton.setAttribute('aria-label', 'Zatrzymaj generowanie');
+      document.getElementById('send-icon').hidden = true;
+      document.getElementById('stop-icon').hidden = false;
+      let streamed = '';
+      const onNewToken = (_token, piece, currentText) => {
+        if (typeof currentText === 'string') streamed = currentText;
+        else if (typeof piece === 'string') streamed += piece;
+        answerElement.textContent = streamed;
+        messages.scrollTop = messages.scrollHeight;
+      };
+      try {
+        const params = { nPredict: 256, sampling: { temp: 0.7 }, onNewToken, chat_template_kwargs: { enable_thinking: thinkingEnabled } };
+        const requestHistory = chatHistory.map((item) => ({ ...item }));
+        if (/^qwen3|^qwen35/i.test(selectedModel?.id || '') && requestHistory.length) {
+          requestHistory[requestHistory.length - 1].content += thinkingEnabled ? '\n/think' : '\n/no_think';
+        }
+        let result;
+        if (typeof wllama.createChatCompletion === 'function') {
+          try {
+            result = await wllama.createChatCompletion(requestHistory, params);
+          } catch (chatError) {
+            if (typeof wllama.createCompletion !== 'function') throw chatError;
+            const transcript = chatHistory.map((item) => `${item.role === 'user' ? 'User' : 'Assistant'}: ${item.content}`).join('\n') + '\nAssistant:';
+            result = await wllama.createCompletion(transcript, params);
+          }
+        } else if (typeof wllama.createCompletion === 'function') {
+          const transcript = requestHistory.map((item) => `${item.role === 'user' ? 'User' : 'Assistant'}: ${item.content}`).join('\n') + '\nAssistant:';
+          result = await wllama.createCompletion(transcript, params);
+        } else {
+          throw new Error('Silnik nie udostępnia funkcji generowania odpowiedzi.');
+        }
+        const finalText = extractText(result) || streamed;
+        answerElement.textContent = finalText || (stopRequested ? 'Generowanie zatrzymane.' : 'Model nie zwrócił tekstu.');
+        if (finalText) chatHistory.push({ role: 'assistant', content: finalText });
+      } catch (error) {
+        answerElement.textContent = streamed || `Błąd generowania: ${error?.message || error}`;
+      } finally {
+        busy = false;
+        statusDot.classList.remove('busy');
+        sendButton.classList.remove('stop-mode');
+        sendButton.setAttribute('aria-label', 'Wyślij');
+        document.getElementById('send-icon').hidden = false;
+        document.getElementById('stop-icon').hidden = true;
+        sendButton.disabled = !promptInput.value.trim();
+        promptInput.focus();
+      }
+    }
+
+    document.getElementById('quant-cancel').addEventListener('click', closeQuantPicker);
+    quantScreen.addEventListener('click', (event) => { if (event.target === quantScreen) closeQuantPicker(); });
+    document.getElementById('thinking-yes').addEventListener('click', () => {
+      thinkingEnabled = true;
+      document.getElementById('thinking-screen').classList.remove('active');
+      document.getElementById('thinking-screen').setAttribute('aria-hidden', 'true');
+      if (pendingSelection) startModel(pendingSelection.model, pendingSelection.file, pendingSelection.quant);
+      pendingSelection = null;
+    });
+    document.getElementById('thinking-no').addEventListener('click', () => {
+      thinkingEnabled = false;
+      document.getElementById('thinking-screen').classList.remove('active');
+      document.getElementById('thinking-screen').setAttribute('aria-hidden', 'true');
+      if (pendingSelection) startModel(pendingSelection.model, pendingSelection.file, pendingSelection.quant);
+      pendingSelection = null;
+    });
+    document.getElementById('thinking-cancel').addEventListener('click', () => {
+      document.getElementById('thinking-screen').classList.remove('active');
+      document.getElementById('thinking-screen').setAttribute('aria-hidden', 'true');
+      pendingSelection = null;
+      openQuantPicker(selectedModel);
+    });
+    document.getElementById('trash-open').addEventListener('click', async () => {
+      const screen = document.getElementById('trash-screen');
+      const list = document.getElementById('cache-list');
+      list.replaceChildren();
+      screen.classList.add('active');
+      screen.setAttribute('aria-hidden', 'false');
+      try {
+        const records = await cacheOperation('readonly', (store) => store.getAll());
+        const complete = records.filter((record) => record.status === 'complete');
+        if (!complete.length) { list.textContent = 'Kosz jest pusty — brak zapisanych modeli.'; return; }
+        complete.forEach((record) => {
+          const row = document.createElement('div');
+          row.className = 'cache-row';
+          const label = document.createElement('span');
+          label.textContent = `${record.name} · ${record.quant} · ${(record.size / 1073741824).toFixed(2)} GB`;
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.textContent = 'Usuń';
+          remove.addEventListener('click', async () => {
+            await cacheOperation('readwrite', (store) => store.delete(record.key));
+            row.remove();
+            if (!list.children.length) list.textContent = 'Kosz jest pusty — brak zapisanych modeli.';
+          });
+          row.append(label, remove);
+          list.appendChild(row);
+        });
+      } catch (error) { list.textContent = `Nie można otworzyć pamięci modeli: ${error.message}`; }
+    });
+    document.getElementById('trash-close').addEventListener('click', () => {
+      document.getElementById('trash-screen').classList.remove('active');
+      document.getElementById('trash-screen').setAttribute('aria-hidden', 'true');
+    });
+    document.getElementById('back-btn').addEventListener('click', async () => {
+      if (downloadController) downloadController.abort();
+      const key = pendingCacheKey;
+      pendingCacheKey = null;
+      if (key) await cacheOperation('readwrite', (store) => store.delete(key)).catch(() => {});
+      if (wllama && typeof wllama.exit === 'function') { try { await wllama.exit(); } catch (_) {} }
+      wllama = null;
+      errorBox.textContent = '';
+      showScreen('menu');
+    });
+    document.getElementById('change-model-btn').addEventListener('click', async () => {
+      if (busy) return;
+      if (wllama && typeof wllama.exit === 'function') {
+        try { await wllama.exit(); } catch (_) { /* Zamknięcie silnika jest opcjonalne. */ }
+      }
+      wllama = null;
+      showScreen('menu');
+    });
+    sendButton.addEventListener('click', () => {
+      if (busy) {
+        stopRequested = true;
+        if (wllama && typeof wllama.stopCompletion === 'function') wllama.stopCompletion();
+        return;
+      }
+      generateReply();
+    });
+    promptInput.addEventListener('input', () => {
+      promptInput.style.height = '44px';
+      promptInput.style.height = `${Math.min(promptInput.scrollHeight, 120)}px`;
+      sendButton.disabled = busy ? false : !promptInput.value.trim();
+    });
+    promptInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); generateReply(); }
+    });
+    renderModels();
+  </script>
+</body>
+</html>
