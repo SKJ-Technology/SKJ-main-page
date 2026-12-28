@@ -5,6 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#f6f4ef">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/mediaplayer/icon-180.png">
   <title>skj-tech.online — portfolio</title>
   <!link rel="stylesheet" href="/theme.css">
   <script src="https://cdn.tailwindcss.com"></script>
@@ -632,6 +634,9 @@
 
   <script>
     document.documentElement.classList.add('js-enabled');
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(function () {});
+    }
 
   </script>
 
@@ -644,7 +649,10 @@
     style.textContent =
       '.flappy-wrap{display:grid;gap:16px;justify-items:center}' +
       '.flappy-canvas{width:min(100%,420px);aspect-ratio:4/5;display:block;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);cursor:pointer;touch-action:manipulation}' +
-      '.flappy-hint{margin:0;color:var(--color-muted);font-size:.9rem;text-align:center}';
+      '.flappy-hint{margin:0;color:var(--color-muted);font-size:.9rem;text-align:center}' +
+      '.flappy-title{cursor:pointer;user-select:none;-webkit-user-select:none}' +
+      '.flappy-shrek{width:min(100%,560px);height:250px;object-fit:fill;border:1px solid var(--color-border);border-radius:var(--radius)}' +
+      '.flappy-shrek:not([hidden]){display:block}';
     document.head.appendChild(style);
 
     var section = document.createElement('section');
@@ -652,19 +660,36 @@
     section.id = 'flappy';
     section.setAttribute('aria-labelledby', 'flappy-title');
     section.innerHTML =
-      '<div class="section-heading"><div><p class="section-label">Mini gra</p><h2 id="flappy-title">Flappy Bird</h2></div>' +
+      '<div class="section-heading"><div><p class="section-label">Mini gra</p><h2 id="flappy-title" class="flappy-title" role="button" tabindex="0">Latający Ptok</h2></div>' +
       '<p class="section-intro">Kliknij albo naciśnij spację, żeby latać. Omijaj rury.</p></div>' +
-      '<div class="flappy-wrap"><canvas class="flappy-canvas" width="400" height="500" tabindex="0" role="img" aria-label="Gra Flappy Bird — kliknij, żeby zacząć"></canvas>' +
-      '<p class="flappy-hint">Najlepszy wynik: <span class="flappy-best">0</span></p></div>';
+      '<div class="flappy-wrap"><canvas class="flappy-canvas" width="400" height="500" tabindex="0" role="img" aria-label="Gra Latający Ptok — kliknij, żeby zacząć"></canvas>' +
+      '<p class="flappy-hint">Najlepszy wynik: <span class="flappy-best">0</span></p>' +
+      '<img class="flappy-shrek" alt="Shrek" hidden src="https://upload.wikimedia.org/wikipedia/commons/a/a4/Happy_Shrek.jpg"></div>';
 
     var projects = document.getElementById('projekty');
     if (projects) main.insertBefore(section, projects); else main.appendChild(section);
+
+    var titleEl = section.querySelector('.flappy-title');
+    var shrek = section.querySelector('.flappy-shrek');
+    var titleClicks = 0;
+    function bumpTitle() {
+      if (titleEl.textContent === 'Latający Shrok') return;
+      titleClicks++;
+      if (titleClicks >= 15) {
+        titleEl.textContent = 'Latający Shrok';
+        shrek.hidden = false;
+      }
+    }
+    titleEl.addEventListener('click', bumpTitle);
+    titleEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bumpTitle(); }
+    });
 
     var canvas = section.querySelector('canvas');
     var ctx = canvas.getContext('2d');
     var bestEl = section.querySelector('.flappy-best');
     var W = 400, H = 500, GROUND = 52;
-    var GRAV = 0.5, FLAP = -7.4, PIPE_W = 62, GAP = 150, SPEED = 2.6, SPACING = 210;
+    var GRAV = 0.38, FLAP = -6.4, PIPE_W = 62, GAP = 170, SPEED = 2.2, SPACING = 240;
     var bird = { x: 110, y: 250, r: 14, vy: 0 };
     var pipes = [], score = 0, state = 'ready', overAt = 0, best = 0, last = 0;
 
