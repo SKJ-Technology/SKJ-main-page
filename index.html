@@ -669,7 +669,8 @@
     var titleEl = section.querySelector('.flappy-title');
     var titleClicks = 0;
     var shrek = new Image();
-    shrek.src = '/flappy/shrek.png';
+    shrek.src = '/flappy/shrek.png?v=2';
+    shrek.onerror = function () { shrekMode = false; };
     var shrekMode = false;
 
     function bumpTitle() {
@@ -769,9 +770,16 @@
       ctx.translate(bird.x, bird.y);
       var rot = state === 'ready' ? 0 : Math.max(-0.5, Math.min(1.15, bird.vy / 11));
       ctx.rotate(rot);
+      var drewShrek = false;
       if (shrekMode && shrek.complete && shrek.naturalWidth) {
-        ctx.drawImage(shrek, -42, -18, 84, 36);
-      } else {
+        try {
+          ctx.drawImage(shrek, -42, -18, 84, 36);
+          drewShrek = true;
+        } catch (err) {
+          shrekMode = false;
+        }
+      }
+      if (!drewShrek) {
         ctx.fillStyle = '#d8f36a';
         ctx.strokeStyle = '#171714';
         ctx.lineWidth = 2.5;
