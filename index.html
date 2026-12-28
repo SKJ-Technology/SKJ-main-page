@@ -669,7 +669,7 @@
     var titleEl = section.querySelector('.flappy-title');
     var titleClicks = 0;
     var shrek = new Image();
-    shrek.src = 'https://upload.wikimedia.org/wikipedia/commons/a/a4/Happy_Shrek.jpg';
+    shrek.src = '/flappy/shrek.png';
     var shrekMode = false;
 
     function bumpTitle() {
@@ -770,7 +770,7 @@
       var rot = state === 'ready' ? 0 : Math.max(-0.5, Math.min(1.15, bird.vy / 11));
       ctx.rotate(rot);
       if (shrekMode && shrek.complete && shrek.naturalWidth) {
-        ctx.drawImage(shrek, -30, -17, 60, 34);
+        ctx.drawImage(shrek, -42, -18, 84, 36);
       } else {
         ctx.fillStyle = '#d8f36a';
         ctx.strokeStyle = '#171714';
