@@ -634,6 +634,163 @@
     document.documentElement.classList.add('js-enabled');
 
   </script>
+
+  <script>
+  (function () {
+    var main = document.querySelector('main');
+    if (!main) return;
+
+    var style = document.createElement('style');
+    style.textContent =
+      '.flappy-wrap{display:grid;gap:16px;justify-items:center}' +
+      '.flappy-canvas{width:min(100%,420px);aspect-ratio:4/5;display:block;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);cursor:pointer;touch-action:manipulation}' +
+      '.flappy-hint{margin:0;color:var(--color-muted);font-size:.9rem;text-align:center}';
+    document.head.appendChild(style);
+
+    var section = document.createElement('section');
+    section.className = 'page-shell section';
+    section.id = 'flappy';
+    section.setAttribute('aria-labelledby', 'flappy-title');
+    section.innerHTML =
+      '<div class="section-heading"><div><p class="section-label">Mini gra</p><h2 id="flappy-title">Flappy Bird</h2></div>' +
+      '<p class="section-intro">Kliknij albo naciśnij spację, żeby latać. Omijaj rury.</p></div>' +
+      '<div class="flappy-wrap"><canvas class="flappy-canvas" width="400" height="500" tabindex="0" role="img" aria-label="Gra Flappy Bird — kliknij, żeby zacząć"></canvas>' +
+      '<p class="flappy-hint">Najlepszy wynik: <span class="flappy-best">0</span></p></div>';
+
+    var projects = document.getElementById('projekty');
+    if (projects) main.insertBefore(section, projects); else main.appendChild(section);
+
+    var canvas = section.querySelector('canvas');
+    var ctx = canvas.getContext('2d');
+    var bestEl = section.querySelector('.flappy-best');
+    var W = 400, H = 500, GROUND = 52;
+    var GRAV = 0.5, FLAP = -7.4, PIPE_W = 62, GAP = 150, SPEED = 2.6, SPACING = 210;
+    var bird = { x: 110, y: 250, r: 14, vy: 0 };
+    var pipes = [], score = 0, state = 'ready', overAt = 0, best = 0, last = 0;
+
+    try { best = Number(localStorage.getItem('skjFlappyBest')) || 0; } catch (e) {}
+    bestEl.textContent = best;
+
+    function spawnPipe(x) {
+      var minTop = 70, maxTop = H - GROUND - GAP - 60;
+      var top = minTop + Math.random() * (maxTop - minTop);
+      pipes.push({ x: x, top: top, passed: false });
+    }
+
+    function reset() {
+      bird.y = 250; bird.vy = 0; pipes = []; score = 0; state = 'ready';
+      spawnPipe(W + 140);
+    }
+
+    function end() {
+      state = 'over';
+      overAt = performance.now();
+      if (score > best) {
+        best = score;
+        bestEl.textContent = best;
+        try { localStorage.setItem('skjFlappyBest', String(best)); } catch (e) {}
+      }
+    }
+
+    function flap() {
+      if (state === 'ready') state = 'playing';
+      else if (state === 'over') {
+        if (performance.now() - overAt < 350) return;
+        reset();
+        state = 'playing';
+      }
+      bird.vy = FLAP;
+    }
+
+    function update(dt) {
+      if (state === 'ready') {
+        bird.y = 250 + Math.sin(performance.now() / 320) * 7;
+        return;
+      }
+      if (state !== 'playing') return;
+      bird.vy += GRAV * dt;
+      bird.y += bird.vy * dt;
+      if (bird.y < bird.r) { bird.y = bird.r; bird.vy = 0; }
+      for (var i = 0; i < pipes.length; i++) pipes[i].x -= SPEED * dt;
+      if (pipes.length && pipes[0].x + PIPE_W < -20) pipes.shift();
+      var lastPipe = pipes[pipes.length - 1];
+      if (!lastPipe || lastPipe.x < W - SPACING) spawnPipe(W + 20);
+      for (var j = 0; j < pipes.length; j++) {
+        var p = pipes[j];
+        if (!p.passed && p.x + PIPE_W < bird.x) { p.passed = true; score++; }
+        if (bird.x + bird.r > p.x && bird.x - bird.r < p.x + PIPE_W) {
+          if (bird.y - bird.r < p.top || bird.y + bird.r > p.top + GAP) { end(); return; }
+        }
+      }
+      if (bird.y + bird.r >= H - GROUND) end();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      ctx.textAlign = 'center';
+
+      ctx.fillStyle = '#1b1b18';
+      for (var i = 0; i < pipes.length; i++) {
+        var p = pipes[i];
+        ctx.fillRect(p.x, 0, PIPE_W, p.top);
+        ctx.fillRect(p.x, p.top + GAP, PIPE_W, H - GROUND - (p.top + GAP));
+      }
+
+      ctx.fillStyle = '#d8f36a';
+      ctx.fillRect(0, H - GROUND, W, GROUND);
+
+      ctx.save();
+      ctx.translate(bird.x, bird.y);
+      var rot = state === 'ready' ? 0 : Math.max(-0.5, Math.min(1.15, bird.vy / 11));
+      ctx.rotate(rot);
+      ctx.fillStyle = '#d8f36a';
+      ctx.strokeStyle = '#171714';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, 0, bird.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#171714';
+      ctx.beginPath(); ctx.arc(5, -5, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath(); ctx.moveTo(11, -1); ctx.lineTo(22, 3); ctx.lineTo(11, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+
+      if (state === 'playing' || state === 'over') {
+        ctx.fillStyle = '#171714';
+        ctx.font = '800 46px Arial, Helvetica Neue, sans-serif';
+        ctx.fillText(String(score), W / 2, 76);
+      }
+
+      ctx.fillStyle = '#68685f';
+      ctx.font = '600 16px Arial, Helvetica Neue, sans-serif';
+      if (state === 'ready') {
+        ctx.fillText('Kliknij albo naciśnij spację, żeby zacząć', W / 2, H - 96);
+      } else if (state === 'over') {
+        ctx.fillStyle = '#171714';
+        ctx.font = '800 26px Arial, Helvetica Neue, sans-serif';
+        ctx.fillText('Koniec! Wynik: ' + score, W / 2, 210);
+        ctx.fillStyle = '#68685f';
+        ctx.font = '600 16px Arial, Helvetica Neue, sans-serif';
+        ctx.fillText('Kliknij, żeby zagrać jeszcze raz', W / 2, 244);
+      }
+    }
+
+    function frame(t) {
+      if (!last) last = t;
+      var dt = Math.min(50, t - last) / 16.667;
+      last = t;
+      update(dt);
+      draw();
+      requestAnimationFrame(frame);
+    }
+
+    canvas.addEventListener('pointerdown', function (e) { e.preventDefault(); canvas.focus(); flap(); });
+    canvas.addEventListener('keydown', function (e) {
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.key === ' ') { e.preventDefault(); flap(); }
+    });
+
+    reset();
+    requestAnimationFrame(frame);
+  })();
+  </script>
 </body>
 
 </html>
