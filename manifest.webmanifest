@@ -1,0 +1,22 @@
+{
+  "name": "skj-tech.online",
+  "short_name": "SKJ",
+  "description": "Portfolio SKJ — projekty, gry i aplikacje",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "theme_color": "#f6f4ef",
+  "icons": [
+    {
+      "src": "/mediaplayer/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/mediaplayer/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
