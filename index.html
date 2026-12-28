@@ -650,9 +650,7 @@
       '.flappy-wrap{display:grid;gap:16px;justify-items:center}' +
       '.flappy-canvas{width:min(100%,420px);aspect-ratio:4/5;display:block;border:1px solid var(--color-border);border-radius:var(--radius);background:var(--color-surface);cursor:pointer;touch-action:manipulation}' +
       '.flappy-hint{margin:0;color:var(--color-muted);font-size:.9rem;text-align:center}' +
-      '.flappy-title{cursor:pointer;user-select:none;-webkit-user-select:none}' +
-      '.flappy-shrek{width:min(100%,560px);height:250px;object-fit:fill;border:1px solid var(--color-border);border-radius:var(--radius)}' +
-      '.flappy-shrek:not([hidden]){display:block}';
+      '.flappy-title{cursor:pointer;user-select:none;-webkit-user-select:none}';
     document.head.appendChild(style);
 
     var section = document.createElement('section');
@@ -663,21 +661,24 @@
       '<div class="section-heading"><div><p class="section-label">Mini gra</p><h2 id="flappy-title" class="flappy-title" role="button" tabindex="0">Latający Ptok</h2></div>' +
       '<p class="section-intro">Kliknij albo naciśnij spację, żeby latać. Omijaj rury.</p></div>' +
       '<div class="flappy-wrap"><canvas class="flappy-canvas" width="400" height="500" tabindex="0" role="img" aria-label="Gra Latający Ptok — kliknij, żeby zacząć"></canvas>' +
-      '<p class="flappy-hint">Najlepszy wynik: <span class="flappy-best">0</span></p>' +
-      '<img class="flappy-shrek" alt="Shrek" hidden src="https://upload.wikimedia.org/wikipedia/commons/a/a4/Happy_Shrek.jpg"></div>';
+      '<p class="flappy-hint">Najlepszy wynik: <span class="flappy-best">0</span></p></div>';
 
     var projects = document.getElementById('projekty');
     if (projects) main.insertBefore(section, projects); else main.appendChild(section);
 
     var titleEl = section.querySelector('.flappy-title');
-    var shrek = section.querySelector('.flappy-shrek');
     var titleClicks = 0;
+    var shrek = new Image();
+    shrek.src = 'https://upload.wikimedia.org/wikipedia/commons/a/a4/Happy_Shrek.jpg';
+    var shrekMode = false;
+
     function bumpTitle() {
-      if (titleEl.textContent === 'Latający Shrok') return;
+      if (shrekMode) return;
       titleClicks++;
       if (titleClicks >= 15) {
+        shrekMode = true;
         titleEl.textContent = 'Latający Shrok';
-        shrek.hidden = false;
+        titleEl.style.cursor = 'default';
       }
     }
     titleEl.addEventListener('click', bumpTitle);
@@ -768,14 +769,18 @@
       ctx.translate(bird.x, bird.y);
       var rot = state === 'ready' ? 0 : Math.max(-0.5, Math.min(1.15, bird.vy / 11));
       ctx.rotate(rot);
-      ctx.fillStyle = '#d8f36a';
-      ctx.strokeStyle = '#171714';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(0, 0, bird.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#171714';
-      ctx.beginPath(); ctx.arc(5, -5, 3, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#f59e0b';
-      ctx.beginPath(); ctx.moveTo(11, -1); ctx.lineTo(22, 3); ctx.lineTo(11, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (shrekMode && shrek.complete && shrek.naturalWidth) {
+        ctx.drawImage(shrek, -30, -17, 60, 34);
+      } else {
+        ctx.fillStyle = '#d8f36a';
+        ctx.strokeStyle = '#171714';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, 0, bird.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#171714';
+        ctx.beginPath(); ctx.arc(5, -5, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath(); ctx.moveTo(11, -1); ctx.lineTo(22, 3); ctx.lineTo(11, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
       ctx.restore();
 
       if (state === 'playing' || state === 'over') {
