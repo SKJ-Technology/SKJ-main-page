@@ -65,14 +65,14 @@
     .quant-option strong { font-size: 14px; }
     .quant-option span { margin-top: 4px; color: #999; font-size: 11px; }
     #quant-cancel { width: 100%; margin-top: 12px; }
-    #thinking-screen, #gpu-screen, #trash-screen { position: fixed; z-index: 6; inset: 0; display: none; align-items: center; justify-content: center; padding: 20px; background: #000c; }
-    #thinking-screen.active, #gpu-screen.active, #trash-screen.active { display: flex; }
+    #thinking-screen, #gpu-screen, #stream-screen, #trash-screen { position: fixed; z-index: 6; inset: 0; display: none; align-items: center; justify-content: center; padding: 20px; background: #000c; }
+    #thinking-screen.active, #gpu-screen.active, #stream-screen.active, #trash-screen.active { display: flex; }
     .extra-dialog { width: min(100%, 440px); max-height: 85vh; overflow-y: auto; padding: 20px; border: 1px solid #383838; border-radius: 16px; background: #171717; box-shadow: 0 18px 60px #0008; }
     .extra-dialog h2 { margin: 0 0 8px; font-size: 19px; }
     .extra-dialog p { color: #999; font-size: 13px; line-height: 1.5; }
     .extra-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .extra-options button, .cache-row button { padding: 11px; border: 1px solid #393939; border-radius: 9px; background: #222; }
-    #thinking-cancel, #gpu-cancel, #trash-close { width: 100%; margin-top: 12px; }
+    #thinking-cancel, #gpu-cancel, #stream-cancel, #trash-close { width: 100%; margin-top: 12px; }
     #cache-list { display: grid; gap: 8px; }
     .cache-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border: 1px solid #333; border-radius: 9px; color: #ddd; font-size: 12px; overflow-wrap: anywhere; }
     .cache-row button { flex: 0 0 auto; color: #ff9b9b; }
@@ -135,6 +135,14 @@
       <button id="gpu-cancel" class="plain-btn" type="button">Wróć</button>
     </section>
   </div>
+  <div id="stream-screen" aria-hidden="true">
+    <section class="extra-dialog" role="dialog" aria-modal="true" aria-labelledby="stream-title">
+      <h2 id="stream-title">Pokazywać odpowiedź na żywo?</h2>
+      <p>Na żywo: tekst pojawia się token po tokenie (widać, że model pisze). Cała na raz: czekasz i wpada cała odpowiedź.</p>
+      <div class="extra-options"><button id="stream-on" type="button">Na żywo (stream)</button><button id="stream-off" type="button">Cała na raz</button></div>
+      <button id="stream-cancel" class="plain-btn" type="button">Wróć</button>
+    </section>
+  </div>
   <div id="trash-screen" aria-hidden="true">
     <section class="extra-dialog" role="dialog" aria-modal="true" aria-labelledby="trash-title">
       <h2 id="trash-title">Kosz · zapisane modele</h2>
@@ -185,6 +193,7 @@
     let stopRequested = false;
     let thinkingEnabled = false;
     let pendingSelection = null;
+    let streamEnabled = true;
     let downloadController = null;
     let pendingCacheKey = null;
     const DB_NAME = 'qwen-wasm-chat';
@@ -375,8 +384,9 @@
       }
     }
 
-    async function startModel(model, filename, quant, useGpu) {
+    async function startModel(model, filename, quant, useGpu, streamMode) {
       selectedModel = model;
+      streamEnabled = !!streamMode;
       showScreen('loading');
       document.getElementById('loading-title').textContent = `Ładowanie: ${model.name} · ${quant} · ${useGpu ? 'GPU' : 'CPU'}`;
       document.getElementById('back-btn').textContent = 'Anuluj pobieranie i wróć';
@@ -449,7 +459,35 @@
         }
         const genParams = { max_tokens: 256, temperature: 0.7, top_k: 40, top_p: 0.9 };
         let finalText = '';
-        if (typeof wllama.createChatCompletion === 'function') {
+        let streamedText = '';
+        if (streamEnabled && typeof wllama.createChatCompletion === 'function') {
+          try {
+            const stream = await wllama.createChatCompletion({ ...genParams, messages: requestHistory, stream: true });
+            if (stream && typeof stream[Symbol.asyncIterator] === 'function') {
+              for await (const chunk of stream) {
+                const piece = chunk?.choices?.[0]?.delta?.content || '';
+                if (piece) {
+                  streamedText += piece;
+                  answerElement.textContent = streamedText;
+                  messages.scrollTop = messages.scrollHeight;
+                }
+              }
+              finalText = streamedText;
+              if (finalText) {
+                finalText = finalText.trim();
+                answerElement.textContent = finalText;
+                chatHistory.push({ role: 'assistant', content: finalText });
+                return;
+              }
+            } else {
+              finalText = extractText(stream);
+            }
+          } catch (streamError) {
+            streamedText = '';
+            finalText = '';
+          }
+        }
+        if (!finalText && typeof wllama.createChatCompletion === 'function') {
           try {
             const result = await wllama.createChatCompletion({ ...genParams, messages: requestHistory });
             finalText = extractText(result);
@@ -459,11 +497,11 @@
             const result = await wllama.createCompletion({ ...genParams, prompt: transcript });
             finalText = extractText(result);
           }
-        } else if (typeof wllama.createCompletion === 'function') {
+        } else if (!finalText && typeof wllama.createCompletion === 'function') {
           const transcript = requestHistory.map((item) => `${item.role === 'user' ? 'User' : 'Assistant'}: ${item.content}`).join('\n') + '\nAssistant:';
           const result = await wllama.createCompletion({ ...genParams, prompt: transcript });
           finalText = extractText(result);
-        } else {
+        } else if (!finalText) {
           throw new Error('Silnik nie udostępnia funkcji generowania odpowiedzi.');
         }
         finalText = (finalText || '').trim();
@@ -503,15 +541,39 @@
       thinkingEnabled = false;
       openGpuScreen();
     });
+    let useGpuChoice = false;
+    function openStreamScreen() {
+      document.getElementById('gpu-screen').classList.remove('active');
+      document.getElementById('gpu-screen').setAttribute('aria-hidden', 'true');
+      document.getElementById('stream-screen').classList.add('active');
+      document.getElementById('stream-screen').setAttribute('aria-hidden', 'false');
+    }
+    function closeStreamScreen() {
+      document.getElementById('stream-screen').classList.remove('active');
+      document.getElementById('stream-screen').setAttribute('aria-hidden', 'true');
+    }
     document.getElementById('gpu-cpu').addEventListener('click', () => {
-      closeGpuScreen();
-      if (pendingSelection) startModel(pendingSelection.model, pendingSelection.file, pendingSelection.quant, false);
-      pendingSelection = null;
+      useGpuChoice = false;
+      openStreamScreen();
     });
     document.getElementById('gpu-gpu').addEventListener('click', () => {
-      closeGpuScreen();
-      if (pendingSelection) startModel(pendingSelection.model, pendingSelection.file, pendingSelection.quant, true);
+      useGpuChoice = true;
+      openStreamScreen();
+    });
+    document.getElementById('stream-on').addEventListener('click', () => {
+      closeStreamScreen();
+      if (pendingSelection) startModel(pendingSelection.model, pendingSelection.file, pendingSelection.quant, useGpuChoice, true);
       pendingSelection = null;
+    });
+    document.getElementById('stream-off').addEventListener('click', () => {
+      closeStreamScreen();
+      if (pendingSelection) startModel(pendingSelection.model, pendingSelection.file, pendingSelection.quant, useGpuChoice, false);
+      pendingSelection = null;
+    });
+    document.getElementById('stream-cancel').addEventListener('click', () => {
+      closeStreamScreen();
+      document.getElementById('gpu-screen').classList.add('active');
+      document.getElementById('gpu-screen').setAttribute('aria-hidden', 'false');
     });
     document.getElementById('gpu-cancel').addEventListener('click', () => {
       closeGpuScreen();
