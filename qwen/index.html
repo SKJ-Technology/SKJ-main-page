@@ -76,6 +76,13 @@
     #cache-list { display: grid; gap: 8px; }
     .cache-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border: 1px solid #333; border-radius: 9px; color: #ddd; font-size: 12px; overflow-wrap: anywhere; }
     .cache-row button { flex: 0 0 auto; color: #ff9b9b; }
+    .history-title { width: 100%; max-width: 700px; margin: 26px auto 10px; font-size: 15px; font-weight: 700; text-align: left; color: #bbb; }
+    #history-list { width: 100%; max-width: 700px; margin: 0 auto; }
+    .history-row { display: flex; width: 100%; flex-direction: column; gap: 2px; margin-bottom: 8px; padding: 12px 14px; text-align: left; background: #141414; border: 1px solid #262626; border-radius: 12px; }
+    .history-row:hover { background: #1b1b1b; }
+    .history-row strong { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .history-row span { color: #888; font-size: 11px; }
+    .history-empty { color: #666; font-size: 12px; text-align: center; padding: 8px 0 4px; }
     @media (min-width: 760px) { #menu-screen { align-items: center; } #model-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; } .model-card { height: 100%; margin: 0; } }
   </style>
 </head>
@@ -84,6 +91,8 @@
     <h1 class="menu-title">Qwen · WASM</h1>
     <p class="menu-sub">Wybierz model i dostępną kwantyzację przed pobraniem.</p>
     <div id="model-list"></div>
+    <h2 class="history-title">Historie czatów</h2>
+    <div id="history-list"></div>
     <button id="trash-open" class="plain-btn" type="button" style="display:block;max-width:700px;width:100%;margin:4px auto 0">Kosz · zapisane modele</button>
     <p class="menu-footer">Model działa lokalnie w przeglądarce. Pierwsze uruchomienie wymaga pobrania pliku GGUF i połączenia z internetem; późniejsze użycie może zależeć od pamięci podręcznej przeglądarki.</p>
   </main>
@@ -166,7 +175,7 @@
     ];
     const QUANT_LABELS = {
       Q2_K: 'najmniejszy plik, niższa jakość', Q3_K_S: 'mały plik, oszczędna pamięć',
-      Q3_K_M: 'oszczędna pamięć', Q3_K_L: 'oszczędna pamięć', Q4_0: 'dobry balans',
+      Q3_K_M: 'oszczędna pamięć', Q4_0: 'dobry balans',
       Q4_K_S: 'dobry balans', Q4_K_M: 'dobry balans jakości i rozmiaru',
       Q5_K_S: 'wyższa jakość', Q5_K_M: 'wyższa jakość, większy plik',
       Q6_K: 'bardzo dobra jakość', Q8_0: 'najwyższa jakość, największy plik',
@@ -194,8 +203,10 @@
     let thinkingEnabled = false;
     let pendingSelection = null;
     let streamEnabled = true;
+    let currentChatId = null;
     let downloadController = null;
     let pendingCacheKey = null;
+    const CHATS_KEY = 'qwen-wasm-chats';
     const DB_NAME = 'qwen-wasm-chat';
     const DB_STORE = 'models';
 
@@ -217,6 +228,58 @@
         transaction.oncomplete = () => { db.close(); resolve(request?.result); };
         transaction.onerror = () => { db.close(); reject(transaction.error); };
         transaction.onabort = () => { db.close(); reject(transaction.error); };
+      });
+    }
+
+    function loadChats() {
+      try { return JSON.parse(localStorage.getItem(CHATS_KEY) || '[]'); } catch (e) { return []; }
+    }
+    function saveChats(list) {
+      try { localStorage.setItem(CHATS_KEY, JSON.stringify(list.slice(0, 30))); } catch (e) {}
+    }
+    function updateCurrentChat() {
+      if (!currentChatId) return;
+      const chats = loadChats();
+      const c = chats.find((x) => x.id === currentChatId);
+      if (!c) return;
+      c.messages = chatHistory.map((m) => ({ role: m.role, content: m.content }));
+      const firstUser = c.messages.find((m) => m.role === 'user');
+      c.title = firstUser ? firstUser.content.slice(0, 48) : 'Nowa rozmowa';
+      c.updatedAt = Date.now();
+      const idx = chats.indexOf(c);
+      if (idx > 0) { chats.splice(idx, 1); chats.unshift(c); }
+      saveChats(chats);
+      renderHistory();
+    }
+    function renderHistory() {
+      const list = document.getElementById('history-list');
+      if (!list) return;
+      list.replaceChildren();
+      const chats = loadChats();
+      if (!chats.length) {
+        const empty = document.createElement('p');
+        empty.className = 'history-empty';
+        empty.textContent = 'Brak zapisanych rozmów — pierwsza pojawi się po starcie czatu.';
+        list.appendChild(empty);
+        return;
+      }
+      chats.slice(0, 20).forEach((c) => {
+        const model = MODELS.find((m) => m.id === c.modelId);
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'history-row';
+        const title = document.createElement('strong');
+        title.textContent = c.title || 'Nowa rozmowa';
+        const meta = document.createElement('span');
+        const when = c.updatedAt ? new Date(c.updatedAt).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+        meta.textContent = `${model ? model.name : 'Model'} · ${c.quant || ''} · ${c.useGpu ? 'GPU' : 'CPU'} · ${when}`;
+        row.append(title, meta);
+        row.addEventListener('click', () => {
+          if (!model) return;
+          thinkingEnabled = !!c.thinking;
+          startModel(model, c.file, c.quant, !!c.useGpu, c.stream !== false, c);
+        });
+        list.appendChild(row);
       });
     }
 
@@ -384,7 +447,7 @@
       }
     }
 
-    async function startModel(model, filename, quant, useGpu, streamMode) {
+    async function startModel(model, filename, quant, useGpu, streamMode, resumeChat) {
       selectedModel = model;
       streamEnabled = !!streamMode;
       showScreen('loading');
@@ -409,7 +472,18 @@
         document.getElementById('header-model').textContent = `${model.name} · ${quant} · ${useGpu ? 'GPU' : 'CPU'}`;
         messages.replaceChildren();
         chatHistory = [];
-        addMessage('assistant', `Cześć! Model ${model.name} (${quant}) działa lokalnie w przeglądarce (${useGpu ? 'GPU' : 'CPU'}). O czym porozmawiamy?`);
+        if (resumeChat) {
+          currentChatId = resumeChat.id;
+          chatHistory = (resumeChat.messages || []).map((m) => ({ role: m.role, content: m.content }));
+          chatHistory.forEach((m) => addMessage(m.role, m.content));
+        } else {
+          currentChatId = 'c' + Date.now() + Math.random().toString(36).slice(2, 7);
+          const chats = loadChats();
+          chats.unshift({ id: currentChatId, title: 'Nowa rozmowa', modelId: model.id, file: filename, quant, useGpu: !!useGpu, stream: streamEnabled, thinking: thinkingEnabled, updatedAt: Date.now(), messages: [] });
+          saveChats(chats);
+          addMessage('assistant', `Cześć! Model ${model.name} (${quant}) działa lokalnie w przeglądarce (${useGpu ? 'GPU' : 'CPU'}). O czym porozmawiamy?`);
+        }
+        renderHistory();
         showScreen('chat');
         promptInput.focus();
       } catch (error) {
@@ -444,6 +518,7 @@
       promptInput.style.height = '44px';
       addMessage('user', text);
       chatHistory.push({ role: 'user', content: text });
+      updateCurrentChat();
       const answerElement = addMessage('assistant', '…');
       busy = true;
       stopRequested = false;
@@ -477,6 +552,7 @@
                 finalText = finalText.trim();
                 answerElement.textContent = finalText;
                 chatHistory.push({ role: 'assistant', content: finalText });
+                updateCurrentChat();
                 return;
               }
             } else {
@@ -506,7 +582,7 @@
         }
         finalText = (finalText || '').trim();
         answerElement.textContent = finalText || (stopRequested ? 'Generowanie zatrzymane.' : 'Model nie zwrócił tekstu.');
-        if (finalText) chatHistory.push({ role: 'assistant', content: finalText });
+        if (finalText) { chatHistory.push({ role: 'assistant', content: finalText }); updateCurrentChat(); }
       } catch (error) {
         answerElement.textContent = `Błąd generowania: ${error?.message || error}`;
       } finally {
@@ -634,6 +710,7 @@
         try { await wllama.exit(); } catch (_) { /* Zamknięcie silnika jest opcjonalne. */ }
       }
       wllama = null;
+      renderHistory();
       showScreen('menu');
     });
     sendButton.addEventListener('click', () => {
@@ -653,6 +730,7 @@
       if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); generateReply(); }
     });
     renderModels();
+    renderHistory();
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
     }
