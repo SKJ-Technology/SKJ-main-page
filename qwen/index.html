@@ -385,7 +385,7 @@
         const { Wllama } = await import(`${CDN}index.js`);
         wllama = new Wllama(WASM_ASSETS);
         if (typeof wllama.loadModel !== 'function') throw new Error('Ta wersja silnika Wllama nie udostępnia funkcji loadModel.');
-        await wllama.loadModel([blob], { n_ctx: 2048 });
+        await wllama.loadModel([blob], { n_ctx: 2048, n_gpu_layers: 0 });
         pendingCacheKey = null;
         setProgress(100, 'Model gotowy.');
         document.getElementById('header-model').textContent = `${model.name} · ${quant}`;
