@@ -42,6 +42,7 @@
     #header-model { display: block; margin-top: 2px; color: #888; font-size: 11px; font-weight: 400; }
     #status-dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: #4ade80; box-shadow: 0 0 8px #4ade80; }
     #status-dot.busy { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
+    #status-text { flex: 0 0 auto; color: #888; font-size: 11px; white-space: nowrap; }
     #messages { display: flex; flex: 1; flex-direction: column; gap: 12px; overflow-y: auto; padding: 16px; -webkit-overflow-scrolling: touch; }
     .msg { max-width: min(85%, 760px); padding: 10px 14px; border-radius: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; }
     .msg.user { align-self: flex-end; border-bottom-right-radius: 4px; background: linear-gradient(135deg,#3b82f6,#8b5cf6); color: white; }
@@ -110,6 +111,7 @@
     <header>
       <h1><span>Qwen · WASM Chat</span><span id="header-model"></span></h1>
       <span id="status-dot" aria-label="Gotowy"></span>
+      <span id="status-text">Gotowy</span>
       <button id="change-model-btn" class="plain-btn">Menu</button>
     </header>
     <div id="messages" aria-live="polite"></div>
@@ -125,6 +127,8 @@
       <p id="quant-model-name"></p>
       <p class="quant-tip">Celuj w najmniejsze Q, jeśli masz słabe urządzenie. Na bardzo słabym sprzęcie sprawdź najmniejsze IQ (jeśli jest dostępne), a na mocniejszym wybierz Q4 lub wyżej.</p>
       <div id="quant-options"></div>
+      <h3 class="history-title" id="model-history-title" style="margin:16px 0 8px;display:none">Historia</h3>
+      <div id="model-history"></div>
       <button id="quant-cancel" class="plain-btn">Anuluj</button>
     </section>
   </div>
@@ -194,6 +198,7 @@
     const promptInput = document.getElementById('prompt');
     const sendButton = document.getElementById('send-btn');
     const statusDot = document.getElementById('status-dot');
+    const statusText = document.getElementById('status-text');
 
     let wllama = null;
     let selectedModel = null;
@@ -251,6 +256,25 @@
       saveChats(chats);
       renderHistory();
     }
+    function makeHistoryRow(c, showModelName, onPick) {
+      const model = MODELS.find((m) => m.id === c.modelId);
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'history-row';
+      const title = document.createElement('strong');
+      title.textContent = c.title || 'Nowa rozmowa';
+      const meta = document.createElement('span');
+      const when = c.updatedAt ? new Date(c.updatedAt).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+      meta.textContent = (showModelName ? `${model ? model.name : 'Model'} · ` : '') + `${c.quant || ''} · ${c.useGpu ? 'GPU' : 'CPU'} · ${when}`;
+      row.append(title, meta);
+      row.addEventListener('click', () => {
+        if (!model) return;
+        thinkingEnabled = !!c.thinking;
+        if (onPick) onPick();
+        startModel(model, c.file, c.quant, !!c.useGpu, c.stream !== false, c);
+      });
+      return row;
+    }
     function renderHistory() {
       const list = document.getElementById('history-list');
       if (!list) return;
@@ -263,24 +287,26 @@
         list.appendChild(empty);
         return;
       }
-      chats.slice(0, 20).forEach((c) => {
-        const model = MODELS.find((m) => m.id === c.modelId);
-        const row = document.createElement('button');
-        row.type = 'button';
-        row.className = 'history-row';
-        const title = document.createElement('strong');
-        title.textContent = c.title || 'Nowa rozmowa';
-        const meta = document.createElement('span');
-        const when = c.updatedAt ? new Date(c.updatedAt).toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-        meta.textContent = `${model ? model.name : 'Model'} · ${c.quant || ''} · ${c.useGpu ? 'GPU' : 'CPU'} · ${when}`;
-        row.append(title, meta);
-        row.addEventListener('click', () => {
-          if (!model) return;
-          thinkingEnabled = !!c.thinking;
-          startModel(model, c.file, c.quant, !!c.useGpu, c.stream !== false, c);
-        });
-        list.appendChild(row);
-      });
+      chats.slice(0, 20).forEach((c) => list.appendChild(makeHistoryRow(c, true)));
+    }
+    function renderModelHistory(model) {
+      const box = document.getElementById('model-history');
+      const heading = document.getElementById('model-history-title');
+      if (!box) return;
+      box.replaceChildren();
+      const chats = loadChats().filter((c) => c.modelId === model.id);
+      if (heading) {
+        heading.style.display = 'block';
+        heading.textContent = `Historia · ${model.name}`;
+      }
+      if (!chats.length) {
+        const empty = document.createElement('p');
+        empty.className = 'history-empty';
+        empty.textContent = 'Brak rozmów z tym modelem.';
+        box.appendChild(empty);
+        return;
+      }
+      chats.slice(0, 10).forEach((c) => box.appendChild(makeHistoryRow(c, false, closeQuantPicker)));
     }
 
     function showScreen(name) {
@@ -341,6 +367,7 @@
       selectedModel = model;
       quantOptions.replaceChildren();
       quantModelName.textContent = `${model.name} — sprawdzam dostępne pliki kwantyzacji…`;
+      renderModelHistory(model);
       quantScreen.classList.add('active');
       quantScreen.setAttribute('aria-hidden', 'false');
       try {
@@ -523,6 +550,7 @@
       busy = true;
       stopRequested = false;
       statusDot.classList.add('busy');
+      if (statusText) statusText.textContent = 'Pisze…';
       sendButton.classList.add('stop-mode');
       sendButton.setAttribute('aria-label', 'Zatrzymaj generowanie');
       document.getElementById('send-icon').hidden = true;
@@ -588,6 +616,7 @@
       } finally {
         busy = false;
         statusDot.classList.remove('busy');
+        if (statusText) statusText.textContent = 'Gotowy';
         sendButton.classList.remove('stop-mode');
         sendButton.setAttribute('aria-label', 'Wyślij');
         document.getElementById('send-icon').hidden = false;
