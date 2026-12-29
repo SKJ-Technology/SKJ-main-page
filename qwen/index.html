@@ -146,8 +146,6 @@
       { id: 'llama32-1b', name: 'Llama 3.2 · 1B', params: 1, repo: 'unsloth/Llama-3.2-1B-Instruct-GGUF', file: 'Llama-3.2-1B-Instruct-Q3_K_S.gguf', size: '~611 MB', desc: 'Model Meta do rozmów i wielu języków.' },
       { id: 'qwen3-17b', name: 'Qwen3 · 1.7B', params: 1.7, repo: 'unsloth/Qwen3-1.7B-GGUF', file: 'Qwen3-1.7B-Q3_K_S.gguf', size: '~827 MB', desc: 'Większy Qwen3, lepszy do złożonych zadań.' },
       { id: 'llama32-3b', name: 'Llama 3.2 · 3B', params: 3, repo: 'unsloth/Llama-3.2-3B-Instruct-GGUF', file: 'Llama-3.2-3B-Instruct-UD-IQ2_XXS.gguf', size: '~998 MB', desc: 'Większa Llama; plik używa mocnej kwantyzacji.' },
-      { id: 'gemma4-e2b', name: 'Gemma 4 · E2B', params: 2, repo: 'unsloth/gemma-4-E2B-it-GGUF', file: 'gemma-4-E2B-it-UD-IQ2_M.gguf', size: '~2.18 GB', desc: 'Duży model; może działać wolno i wymaga dużo pamięci.' },
-      { id: 'gemma4-e4b', name: 'Gemma 4 · E4B', params: 4, repo: 'unsloth/gemma-4-E4B-it-GGUF', file: 'gemma-4-E4B-it-UD-IQ2_M.gguf', size: '~3.5 GB', desc: 'Większy model Gemma 4; wymaga więcej pamięci.' },
       { id: 'qwen25-15b', name: 'Qwen2.5 · 1.5B', params: 1.5, repo: 'bartowski/Qwen2.5-1.5B-Instruct-GGUF', file: 'Qwen2.5-1.5B-Instruct-Q4_K_M.gguf', size: '~986 MB', desc: 'Większy model Qwen2.5 do bardziej wymagających zadań.' },
     ];
     const QUANT_LABELS = {
@@ -386,9 +384,8 @@
         setProgress(NaN, 'Inicjalizowanie silnika WASM…');
         const { Wllama } = await import(`${CDN}index.js`);
         wllama = new Wllama(WASM_ASSETS);
-        const modelBytes = new Uint8Array(await blob.arrayBuffer());
         if (typeof wllama.loadModel !== 'function') throw new Error('Ta wersja silnika Wllama nie udostępnia funkcji loadModel.');
-        await wllama.loadModel([modelBytes], { n_ctx: 1024 });
+        await wllama.loadModel([blob], { n_ctx: 2048 });
         pendingCacheKey = null;
         setProgress(100, 'Model gotowy.');
         document.getElementById('header-model').textContent = `${model.name} · ${quant}`;
@@ -429,7 +426,7 @@
       promptInput.style.height = '44px';
       addMessage('user', text);
       chatHistory.push({ role: 'user', content: text });
-      const answerElement = addMessage('assistant', '');
+      const answerElement = addMessage('assistant', '…');
       busy = true;
       stopRequested = false;
       statusDot.classList.add('busy');
@@ -437,39 +434,35 @@
       sendButton.setAttribute('aria-label', 'Zatrzymaj generowanie');
       document.getElementById('send-icon').hidden = true;
       document.getElementById('stop-icon').hidden = false;
-      let streamed = '';
-      const onNewToken = (_token, piece, currentText) => {
-        if (typeof currentText === 'string') streamed = currentText;
-        else if (typeof piece === 'string') streamed += piece;
-        answerElement.textContent = streamed;
-        messages.scrollTop = messages.scrollHeight;
-      };
       try {
-        const params = { nPredict: 256, sampling: { temp: 0.7 }, onNewToken, chat_template_kwargs: { enable_thinking: thinkingEnabled } };
-        const requestHistory = chatHistory.map((item) => ({ ...item }));
+        const requestHistory = chatHistory.map((item) => ({ role: item.role, content: item.content }));
         if (/^qwen3|^qwen35/i.test(selectedModel?.id || '') && requestHistory.length) {
           requestHistory[requestHistory.length - 1].content += thinkingEnabled ? '\n/think' : '\n/no_think';
         }
-        let result;
+        const genParams = { max_tokens: 256, temperature: 0.7, top_k: 40, top_p: 0.9 };
+        let finalText = '';
         if (typeof wllama.createChatCompletion === 'function') {
           try {
-            result = await wllama.createChatCompletion(requestHistory, params);
+            const result = await wllama.createChatCompletion({ ...genParams, messages: requestHistory });
+            finalText = extractText(result);
           } catch (chatError) {
             if (typeof wllama.createCompletion !== 'function') throw chatError;
-            const transcript = chatHistory.map((item) => `${item.role === 'user' ? 'User' : 'Assistant'}: ${item.content}`).join('\n') + '\nAssistant:';
-            result = await wllama.createCompletion(transcript, params);
+            const transcript = requestHistory.map((item) => `${item.role === 'user' ? 'User' : 'Assistant'}: ${item.content}`).join('\n') + '\nAssistant:';
+            const result = await wllama.createCompletion({ ...genParams, prompt: transcript });
+            finalText = extractText(result);
           }
         } else if (typeof wllama.createCompletion === 'function') {
           const transcript = requestHistory.map((item) => `${item.role === 'user' ? 'User' : 'Assistant'}: ${item.content}`).join('\n') + '\nAssistant:';
-          result = await wllama.createCompletion(transcript, params);
+          const result = await wllama.createCompletion({ ...genParams, prompt: transcript });
+          finalText = extractText(result);
         } else {
           throw new Error('Silnik nie udostępnia funkcji generowania odpowiedzi.');
         }
-        const finalText = extractText(result) || streamed;
+        finalText = (finalText || '').trim();
         answerElement.textContent = finalText || (stopRequested ? 'Generowanie zatrzymane.' : 'Model nie zwrócił tekstu.');
         if (finalText) chatHistory.push({ role: 'assistant', content: finalText });
       } catch (error) {
-        answerElement.textContent = streamed || `Błąd generowania: ${error?.message || error}`;
+        answerElement.textContent = `Błąd generowania: ${error?.message || error}`;
       } finally {
         busy = false;
         statusDot.classList.remove('busy');
