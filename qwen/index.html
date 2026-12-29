@@ -65,14 +65,14 @@
     .quant-option strong { font-size: 14px; }
     .quant-option span { margin-top: 4px; color: #999; font-size: 11px; }
     #quant-cancel { width: 100%; margin-top: 12px; }
-    #thinking-screen, #trash-screen { position: fixed; z-index: 6; inset: 0; display: none; align-items: center; justify-content: center; padding: 20px; background: #000c; }
-    #thinking-screen.active, #trash-screen.active { display: flex; }
+    #thinking-screen, #gpu-screen, #trash-screen { position: fixed; z-index: 6; inset: 0; display: none; align-items: center; justify-content: center; padding: 20px; background: #000c; }
+    #thinking-screen.active, #gpu-screen.active, #trash-screen.active { display: flex; }
     .extra-dialog { width: min(100%, 440px); max-height: 85vh; overflow-y: auto; padding: 20px; border: 1px solid #383838; border-radius: 16px; background: #171717; box-shadow: 0 18px 60px #0008; }
     .extra-dialog h2 { margin: 0 0 8px; font-size: 19px; }
     .extra-dialog p { color: #999; font-size: 13px; line-height: 1.5; }
     .extra-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .extra-options button, .cache-row button { padding: 11px; border: 1px solid #393939; border-radius: 9px; background: #222; }
-    #thinking-cancel, #trash-close { width: 100%; margin-top: 12px; }
+    #thinking-cancel, #gpu-cancel, #trash-close { width: 100%; margin-top: 12px; }
     #cache-list { display: grid; gap: 8px; }
     .cache-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border: 1px solid #333; border-radius: 9px; color: #ddd; font-size: 12px; overflow-wrap: anywhere; }
     .cache-row button { flex: 0 0 auto; color: #ff9b9b; }
@@ -125,6 +125,14 @@
       <p>Wybierz, czy model ma korzystać z trybu rozumowania podczas odpowiedzi.</p>
       <div class="extra-options"><button id="thinking-yes" type="button">Tak, włącz</button><button id="thinking-no" type="button">Nie, wyłącz</button></div>
       <button id="thinking-cancel" class="plain-btn" type="button">Wróć</button>
+    </section>
+  </div>
+  <div id="gpu-screen" aria-hidden="true">
+    <section class="extra-dialog" role="dialog" aria-modal="true" aria-labelledby="gpu-title">
+      <h2 id="gpu-title">Licz na CPU czy GPU?</h2>
+      <p>CPU działa zawsze i pewnie. GPU (WebGPU) bywa szybsze, ale na wielu telefonach jest słabsze albo się wywraca.</p>
+      <div class="extra-options"><button id="gpu-cpu" type="button">CPU</button><button id="gpu-gpu" type="button">GPU</button></div>
+      <button id="gpu-cancel" class="plain-btn" type="button">Wróć</button>
     </section>
   </div>
   <div id="trash-screen" aria-hidden="true">
@@ -367,10 +375,10 @@
       }
     }
 
-    async function startModel(model, filename, quant) {
+    async function startModel(model, filename, quant, useGpu) {
       selectedModel = model;
       showScreen('loading');
-      document.getElementById('loading-title').textContent = `Ładowanie: ${model.name} · ${quant}`;
+      document.getElementById('loading-title').textContent = `Ładowanie: ${model.name} · ${quant} · ${useGpu ? 'GPU' : 'CPU'}`;
       document.getElementById('back-btn').textContent = 'Anuluj pobieranie i wróć';
       errorBox.textContent = '';
       setProgress(0, 'Sprawdzanie pamięci modeli…');
@@ -385,13 +393,13 @@
         const { Wllama } = await import(`${CDN}index.js`);
         wllama = new Wllama(WASM_ASSETS);
         if (typeof wllama.loadModel !== 'function') throw new Error('Ta wersja silnika Wllama nie udostępnia funkcji loadModel.');
-        await wllama.loadModel([blob], { n_ctx: 2048, n_gpu_layers: 0 });
+        await wllama.loadModel([blob], useGpu ? { n_ctx: 2048 } : { n_ctx: 2048, n_gpu_layers: 0 });
         pendingCacheKey = null;
         setProgress(100, 'Model gotowy.');
-        document.getElementById('header-model').textContent = `${model.name} · ${quant}`;
+        document.getElementById('header-model').textContent = `${model.name} · ${quant} · ${useGpu ? 'GPU' : 'CPU'}`;
         messages.replaceChildren();
         chatHistory = [];
-        addMessage('assistant', `Cześć! Model ${model.name} (${quant}) działa lokalnie w przeglądarce. O czym porozmawiamy?`);
+        addMessage('assistant', `Cześć! Model ${model.name} (${quant}) działa lokalnie w przeglądarce (${useGpu ? 'GPU' : 'CPU'}). O czym porozmawiamy?`);
         showScreen('chat');
         promptInput.focus();
       } catch (error) {
@@ -477,19 +485,38 @@
 
     document.getElementById('quant-cancel').addEventListener('click', closeQuantPicker);
     quantScreen.addEventListener('click', (event) => { if (event.target === quantScreen) closeQuantPicker(); });
-    document.getElementById('thinking-yes').addEventListener('click', () => {
-      thinkingEnabled = true;
+    function openGpuScreen() {
       document.getElementById('thinking-screen').classList.remove('active');
       document.getElementById('thinking-screen').setAttribute('aria-hidden', 'true');
-      if (pendingSelection) startModel(pendingSelection.model, pendingSelection.file, pendingSelection.quant);
-      pendingSelection = null;
+      document.getElementById('gpu-screen').classList.add('active');
+      document.getElementById('gpu-screen').setAttribute('aria-hidden', 'false');
+    }
+    function closeGpuScreen() {
+      document.getElementById('gpu-screen').classList.remove('active');
+      document.getElementById('gpu-screen').setAttribute('aria-hidden', 'true');
+    }
+    document.getElementById('thinking-yes').addEventListener('click', () => {
+      thinkingEnabled = true;
+      openGpuScreen();
     });
     document.getElementById('thinking-no').addEventListener('click', () => {
       thinkingEnabled = false;
-      document.getElementById('thinking-screen').classList.remove('active');
-      document.getElementById('thinking-screen').setAttribute('aria-hidden', 'true');
-      if (pendingSelection) startModel(pendingSelection.model, pendingSelection.file, pendingSelection.quant);
+      openGpuScreen();
+    });
+    document.getElementById('gpu-cpu').addEventListener('click', () => {
+      closeGpuScreen();
+      if (pendingSelection) startModel(pendingSelection.model, pendingSelection.file, pendingSelection.quant, false);
       pendingSelection = null;
+    });
+    document.getElementById('gpu-gpu').addEventListener('click', () => {
+      closeGpuScreen();
+      if (pendingSelection) startModel(pendingSelection.model, pendingSelection.file, pendingSelection.quant, true);
+      pendingSelection = null;
+    });
+    document.getElementById('gpu-cancel').addEventListener('click', () => {
+      closeGpuScreen();
+      document.getElementById('thinking-screen').classList.add('active');
+      document.getElementById('thinking-screen').setAttribute('aria-hidden', 'false');
     });
     document.getElementById('thinking-cancel').addEventListener('click', () => {
       document.getElementById('thinking-screen').classList.remove('active');
