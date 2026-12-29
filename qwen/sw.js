@@ -1,5 +1,5 @@
-const CACHE = 'qwen-wasm-v1';
-const ASSETS = ['/qwen/', '/qwen/index.html', '/qwen/manifest.webmanifest'];
+const CACHE = 'qwen-wasm-v2';
+const ASSETS = ['/qwen/', '/qwen/index.html', '/qwen/manifest.webmanifest', '/qwen/sw.js'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
