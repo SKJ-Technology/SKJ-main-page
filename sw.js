@@ -1,4 +1,4 @@
-const CACHE = 'skj-main-v1';
+const CACHE = 'skj-main-v2';
 const SHELL = ['/', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
